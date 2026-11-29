@@ -39,6 +39,35 @@ class PodcastEpisodeDescriptionTest {
         assertFalse(description.endsWith("x"))
     }
 
+    @Test
+    fun currentChapterFollowsPlayheadInEitherDirection() {
+        val parser = Class.forName("org.telegram.messenger.forkgram.PodcastTimecodes")
+        val instance = parser.getField("INSTANCE").get(null)
+        val notes = """
+            New episodes arrive at 12:30 on Saturdays.
+            • Second topic - 00:05:30.
+            [00:00] Opening
+            15:00 — Later topic
+            80:00 — Beyond duration
+        """.trimIndent()
+        val chapters = parser.getMethod("chapters", String::class.java, Int::class.javaPrimitiveType)
+            .invoke(instance, notes, 3600) as List<*>
+        val lookup = parser.getMethod("currentChapter", List::class.java, Int::class.javaPrimitiveType)
+        fun titleAt(seconds: Int): String? {
+            val chapter = lookup.invoke(instance, chapters, seconds) ?: return null
+            return chapter.javaClass.getMethod("getTitle").invoke(chapter) as String
+        }
+
+        assertEquals(3, chapters.size)
+        assertNull(titleAt(-1))
+        assertEquals("Opening", titleAt(0))
+        assertEquals("Opening", titleAt(329))
+        assertEquals("Second topic", titleAt(330))
+        assertEquals("Later topic", titleAt(970))
+        assertEquals("Second topic", titleAt(550))
+        assertEquals("Opening", titleAt(200))
+    }
+
     private fun description(fields: String): String? {
         val xml = """
             <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"

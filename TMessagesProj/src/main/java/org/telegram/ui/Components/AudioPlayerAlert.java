@@ -164,6 +164,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private ClippingTextViewSwitcher authorTextView;
     private ActionBarMenuItem optionsButton;
     private ImageView podcastEpisodeIcon;
+    private String podcastSubtitle;
     private ChooseQualityLayout.QualityIcon optionsIcon;
     private ActionBarMenuSubItem castItem;
     private CastMediaRouteButton castItemButton;
@@ -618,6 +619,10 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 ThemeBind.selectorBackground(textView, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_listSelector), dp(4), dp(4)), null, ThemeBind.of(Theme.key_listSelector), AudioPlayerAlert.this.resourcesProvider);
 
                 textView.setOnClickListener(view -> {
+                    if (podcastEpisodeIcon != null && podcastEpisodeIcon.getVisibility() == View.VISIBLE) {
+                        podcastEpisodeIcon.performClick();
+                        return;
+                    }
                     int dialogsCount = MessagesController.getInstance(currentAccount).getTotalDialogsCount();
                     if (dialogsCount <= 10 || TextUtils.isEmpty(textView.getText().toString())) {
                         return;
@@ -2338,6 +2343,14 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 lastTime = newTime;
                 timeTextView.setText(AndroidUtilities.formatShortDuration(newTime));
             }
+            if (PodcastPlayback.isPodcast(messageObject)) {
+                final String chapter = PodcastPlayback.getCurrentChapter(messageObject, newTime);
+                final String subtitle = chapter != null ? chapter : messageObject.getMusicAuthor();
+                if (!TextUtils.equals(podcastSubtitle, subtitle)) {
+                    podcastSubtitle = subtitle;
+                    authorTextView.setText(subtitle);
+                }
+            }
             seekBarView.updateTimestamps(messageObject, null);
         }
     }
@@ -2436,7 +2449,10 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             String title = messageObject.getMusicTitle();
             String author = messageObject.getMusicAuthor();
             titleTextView.setText(title);
-            authorTextView.setText(author);
+            if (!podcast) {
+                podcastSubtitle = null;
+                authorTextView.setText(author);
+            }
 
             final MessagesController.SavedMusicIds musicIds = MessagesController.getInstance(currentAccount).getSavedMusicIds();
             saveToProfileButton.setLoading(musicIds.loading);

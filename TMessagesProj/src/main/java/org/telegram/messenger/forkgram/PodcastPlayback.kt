@@ -24,7 +24,8 @@ object PodcastPlayback : NotificationCenter.NotificationCenterDelegate {
         val audio: TLRPC.TL_documentAttributeAudio,
         val resumePosition: Int,
         var duration: Int,
-        var pendingTimecode: Int?
+        var pendingTimecode: Int?,
+        val chapters: List<PodcastTimecodes.Chapter>
     ) {
         var lastSaved = resumePosition
         var restored = false
@@ -82,7 +83,8 @@ object PodcastPlayback : NotificationCenter.NotificationCenterDelegate {
         val item = MessageObject(account, synthetic, false, false)
         active = Session(
             item, episode.key, showUrl, uri, audio,
-            saved?.takeUnless { it.completed }?.position ?: 0, fallbackDuration, startAt
+            saved?.takeUnless { it.completed }?.position ?: 0, fallbackDuration, startAt,
+            PodcastTimecodes.chapters(episode.description, episode.duration)
         )
         val center = NotificationCenter.getInstance(account)
         center.addObserver(this, NotificationCenter.messagePlayingProgressDidChanged)
@@ -105,6 +107,12 @@ object PodcastPlayback : NotificationCenter.NotificationCenterDelegate {
 
     @JvmStatic
     fun getEpisodeKey(message: MessageObject?): String? = active?.takeIf { it.message === message }?.key
+
+    @JvmStatic
+    fun getCurrentChapter(message: MessageObject, seconds: Int): String? {
+        val session = active?.takeIf { it.message === message } ?: return null
+        return PodcastTimecodes.currentChapter(session.chapters, seconds)?.title
+    }
 
     @JvmStatic
     fun onReady(message: MessageObject, durationMs: Long, canSeek: Boolean): Long {
