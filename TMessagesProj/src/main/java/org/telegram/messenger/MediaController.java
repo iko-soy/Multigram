@@ -1218,6 +1218,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 int len = audioRecorder.read(buffer, buffer.capacity());
                 if (len > 0) {
                     buffer.limit(len);
+                    VoiceLiveTap.feed(buffer, len, sampleRate, VoiceLiveTap.SOURCE_LEGACY); // [VOICE-LIVE] live transcript tap (no-op without a sink)
                     double sum = 0;
                     try {
                         long newSamplesCount = samplesCount + len / 2;
@@ -1730,6 +1731,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                     currentPlayingMessageObject.audioPlayerDuration = (int) (duration / 1000);
                                     currentPlayingMessageObject.audioProgress = value;
                                     currentPlayingMessageObject.audioProgressSec = (int) (lastProgress / 1000);
+                                    currentPlayingMessageObject.audioPositionMs = lastProgress;
+                                    currentPlayingMessageObject.audioDurationMs = duration;
                                     currentPlayingMessageObject.bufferedProgress = bufferedValue;
                                     if (value >= 0 && shouldSavePositionForCurrentAudio != null && SystemClock.elapsedRealtime() - lastSaveTime >= 1000) {
                                         final String saveFor = shouldSavePositionForCurrentAudio;
@@ -2747,6 +2750,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     int seekTo = (int) (duration * progress);
                     audioPlayer.seekTo(seekTo);
                     lastProgress = seekTo;
+                    playingMessageObject.audioPositionMs = seekTo; // the highlighted word follows at once, paused too
                     if (!ignorePlayerUpdate) {
                         CastSync.seekTo(seekTo);
                     }
@@ -2785,6 +2789,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 }
                 audioPlayer.seekTo(progressMs);
                 lastProgress = progressMs;
+                playingMessageObject.audioPositionMs = progressMs;
                 if (!ignorePlayerUpdate) {
                     CastSync.seekTo(progressMs);
                 }
@@ -3213,6 +3218,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (voiceMessagesPlaylist == null || voiceMessagesPlaylist.size() < 2) {
             return;
         }
+        // Preload the message auto-play will actually move on to, past any of your own it skips.
         int next = SkipOwnVoiceAutoplay.nextIndex(voiceMessagesPlaylist, 1, voiceMessagesPlaylist.get(0));
         if (next >= voiceMessagesPlaylist.size()) {
             return;
@@ -3280,6 +3286,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 MessageObject messageObject = voiceMessagesPlaylist.get(a);
                 voiceMessagesPlaylistMap.put(messageObject.getId(), messageObject);
             }
+            // playMessage() runs before the playlist is set, so its preload saw no playlist.
+            // Only when skipping is on and auto-play next is not disabled, so nothing changes otherwise.
             if (SkipOwnVoiceAutoplay.isEnabled() && !MessagesController.getGlobalMainSettings().getBoolean("disableAutoplayNextVoice", false)
                     && !voiceMessagesPlaylist.isEmpty() && isSamePlayingMessage(voiceMessagesPlaylist.get(0))) {
                 checkIsNextVoiceFileDownloaded(playingMessageObject.currentAccount);
@@ -7291,6 +7299,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 videoConvertQueue.remove(message);
                 foregroundConvertingMessages.remove(message);
                 checkForegroundConvertMessage(cancelled || error);
+                if (message.foregroundConversion) {
+                    // nothing is uploaded after conversion-only messages, so the service won't get fileUploaded for it
+                    VideoEncodingService.onConversionFinished(message);
+                }
                 startVideoConvertFromQueue();
             }
             if (error) {

@@ -155,6 +155,16 @@ target_link_libraries(tgnet
         crypto
         nghttp2)
 
+# tinylid (prebuilt Rust static library, prebuild/build_tinylid.sh)
+add_library(tinylid STATIC IMPORTED)
+set_target_properties(tinylid PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtinylid.a)
+
+# tinyasr (prebuilt Rust static library, prebuild/build_tinyasr.sh)
+add_library(tinyasr STATIC IMPORTED)
+set_target_properties(tinyasr PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_HOME_DIRECTORY}/prebuild/lib/${ANDROID_ABI}/libtinyasr.a)
+
 # tlottie (prebuilt Rust static library)
 add_library(tlottie STATIC IMPORTED)
 set_target_properties(tlottie PROPERTIES
@@ -260,6 +270,11 @@ twidget_client_sources(${NATIVE_LIB})
 target_link_options(twidget PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_options(twidget PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/twidget/exports.map")
 
+# [DICTATION] tinylid: spoken language identification (Rust, C API) — JNI bridge; the library is prebuilt (tinylid below)
+target_sources(${NATIVE_LIB} PRIVATE tinylid_jni.c)
+# [DICTATION] tinyasr: speech recognition for en / ru / uk (Rust, C API) — JNI bridge; the library is prebuilt (tinyasr below)
+target_sources(${NATIVE_LIB} PRIVATE tinyasr_jni.c)
+
 # Compile JNI directly into the shared library so archive extraction cannot drop its exports.
 set(PRISMA_BRIDGE_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/prisma/bridge/PrismaEngine.cpp"
@@ -307,6 +322,8 @@ target_include_directories(${NATIVE_LIB} PUBLIC
         exoplayer/include
         intro
         tlottie/include
+        tinylid/include
+        prebuild/include/tinyasr
         tgcalls/
         webrtc/
         td/tde2e
@@ -325,6 +342,8 @@ target_link_libraries(${NATIVE_LIB}
         tgnet
         prisma
         tlottie
+        tinylid
+        tinyasr
         wallet_engine_jni
         wallet_engine_cpp
         sqlite

@@ -36,11 +36,14 @@ import android.graphics.Shader;
 import android.graphics.SurfaceTexture;
 import android.graphics.drawable.Drawable;
 import android.location.Location;
+import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -84,6 +87,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.utils.CompassHeading;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
@@ -244,6 +248,11 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     private Location userLocation;
     private int markerTop;
 
+    private CompassHeading compassHeading;
+    private IMapsProvider.IMarker myDirectionMarker;
+    private boolean myHasRotation;
+    private LocationListener locationListener;
+
     private TLRPC.TL_channelLocation chatLocation;
     private TLRPC.TL_channelLocation initialLocation;
     private MessageObject messageObject;
@@ -268,6 +277,12 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     public final static int LOCATION_TYPE_GROUP = 4;
     public final static int LOCATION_TYPE_GROUP_VIEW = 5;
     public final static int LOCATION_TYPE_LIVE_VIEW = 6;
+
+    // The tip of map_pin_photo is at 0.7305 of the bitmap it is drawn into — below that the asset
+    // is transparent padding. Anchoring exactly there buries the point of the teardrop in the dot
+    // that marks the position, so the pin is lifted by 6dp of the 85dp bitmap: the tip clears the
+    // dot and still points at it, where the stock 0.907f left it hanging 15dp above.
+    private final static float USER_PIN_ANCHOR_Y = (0.7305f * 85 + 6) / 85;
 
     private ActionBarPopupWindow popupWindow;
 
@@ -334,13 +349,10 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         getNotificationCenter().removeObserver(this, NotificationCenter.closeChats);
         getNotificationCenter().removeObserver(this, NotificationCenter.didReceiveNewMessages);
         getNotificationCenter().removeObserver(this, NotificationCenter.replaceMessagesObjects);
-        try {
-            if (map != null) {
-                map.setMyLocationEnabled(false);
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
+        stopCompass();
+        stopLocationUpdates();
+        compassHeading = null;
+        myDirectionMarker = null;
         try {
             if (mapView != null) {
                 mapView.onDestroy();
@@ -1724,8 +1736,12 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 BitmapShader shader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
                 Matrix matrix = new Matrix();
                 float scale = dp(50) / (float) bitmap.getWidth();
-                matrix.postTranslate(dp(6), dp(6));
+                // scale first: posting the translate before it scaled the offset along with the
+                // photo, so the photo was displaced inside the circle it is clipped to — by how
+                // much and which way depended on the size of the thumbnail that happened to be
+                // loaded — and the drawable underneath showed through along two of the edges
                 matrix.postScale(scale, scale);
+                matrix.postTranslate(dp(6), dp(6));
                 roundPaint.setShader(shader);
                 shader.setLocalMatrix(matrix);
                 bitmapRect.set(dp(6), dp(6), dp(50 + 6), dp(50 + 6));
@@ -1952,7 +1968,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 Bitmap bitmap = createUserBitmap(liveLocation);
                 if (bitmap != null) {
                     options.icon(bitmap);
-                    options.anchor(0.5f, 0.907f);
+                    options.anchor(0.5f, USER_PIN_ANCHOR_Y);
                     liveLocation.marker = map.addMarker(options);
 
                     if (!UserObject.isUserSelf(liveLocation.user)) {
@@ -2012,7 +2028,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             Bitmap bitmap = createUserBitmap(liveLocation);
             if (bitmap != null) {
                 options.icon(bitmap);
-                options.anchor(0.5f, 0.907f);
+                options.anchor(0.5f, USER_PIN_ANCHOR_Y);
                 liveLocation.marker = map.addMarker(options);
 
                 if (!UserObject.isUserSelf(liveLocation.user)) {
@@ -2076,11 +2092,6 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             }
         }
 
-        try {
-            map.setMyLocationEnabled(true);
-        } catch (Exception e) {
-            FileLog.e(e, false);
-        }
         map.getUiSettings().setMyLocationButtonEnabled(false);
         map.getUiSettings().setZoomControlsEnabled(false);
         map.getUiSettings().setCompassEnabled(false);
@@ -2109,16 +2120,13 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                 }
             }
         });
-        map.setOnMyLocationChangeListener(location -> {
-            positionMarker(location);
-            getLocationController().setMapLocation(location, isFirstLocation);
-            isFirstLocation = false;
-        });
         map.setOnMarkerClickListener(marker -> true);
         map.setOnCameraMoveListener(() -> {
             pokeMapSnapshot();
         });
         positionMarker(myLocation = getLastLocation());
+        startCompass();
+        startLocationUpdates();
 
         if (checkGpsEnabled && getParentActivity() != null) {
             checkGpsEnabled = false;
@@ -2442,7 +2450,128 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         if (proximityCircle != null) {
             proximityCircle.setCenter(new IMapsProvider.LatLng(myLocation.getLatitude(), myLocation.getLongitude()));
         }
+        if (compassHeading != null) {
+            compassHeading.setLocation(myLocation);
+        }
+        updateMyDirectionMarker(true);
         updateShowAllButton();
+    }
+
+    private void startCompass() {
+        if (map == null || !onResumeCalled) {
+            return;
+        }
+        if (compassHeading == null) {
+            if (!CompassHeading.isSupported()) {
+                return;
+            }
+            compassHeading = new CompassHeading(heading -> updateMyDirectionMarker(false));
+        }
+        compassHeading.setLocation(myLocation);
+        compassHeading.start();
+    }
+
+    private void stopCompass() {
+        if (compassHeading != null) {
+            compassHeading.stop();
+        }
+    }
+
+    /**
+     * My own position: the same pair of icons every other live location on the map carries — the
+     * cone when there is a direction to show, the bare dot when there is not. The difference is
+     * where the angle comes from: other people's cones are turned by the heading their client sent
+     * along with the location, mine is turned by this device's compass, in real time. The compass
+     * stays here and is not sent anywhere.
+     */
+    private void updateMyDirectionMarker(boolean positionChanged) {
+        if (map == null || myLocation == null) {
+            return;
+        }
+        final boolean hasRotation = compassHeading != null && compassHeading.hasHeading();
+        try {
+            if (myDirectionMarker == null) {
+                final IMapsProvider.IMarkerOptions options = ApplicationLoader.getMapsProvider().onCreateMarkerOptions()
+                    .position(new IMapsProvider.LatLng(myLocation.getLatitude(), myLocation.getLongitude()))
+                    .flat(true)
+                    .anchor(0.5f, 0.5f)
+                    .icon(hasRotation ? R.drawable.map_pin_cone2 : R.drawable.map_pin_circle);
+                myDirectionMarker = map.addMarker(options);
+                myHasRotation = hasRotation;
+            } else if (positionChanged) {
+                myDirectionMarker.setPosition(new IMapsProvider.LatLng(myLocation.getLatitude(), myLocation.getLongitude()));
+            }
+            if (myDirectionMarker == null) {
+                return;
+            }
+            if (hasRotation != myHasRotation) {
+                myDirectionMarker.setIcon(hasRotation ? R.drawable.map_pin_cone2 : R.drawable.map_pin_circle);
+                myHasRotation = hasRotation;
+            }
+            myDirectionMarker.setRotation(hasRotation ? compassHeading.getHeading() : 0);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    /**
+     * Location updates used to come from the map's own my-location layer, which also drew the dot
+     * and turned it into a chevron while moving. The direction on my point is the compass now, so
+     * the layer is off and the updates are ours.
+     */
+    @SuppressLint("MissingPermission")
+    private void startLocationUpdates() {
+        if (!onResumeCalled || locationDenied || locationListener != null) {
+            return;
+        }
+        LocationManager manager = (LocationManager) ApplicationLoader.applicationContext.getSystemService(Context.LOCATION_SERVICE);
+        if (manager == null) {
+            return;
+        }
+        LocationListener listener = new LocationListener() {
+            @Override
+            public void onLocationChanged(Location location) {
+                if (!onResumeCalled || locationDenied || locationListener != this || location == null) {
+                    return;
+                }
+                positionMarker(location);
+                getLocationController().setMapLocation(location, isFirstLocation);
+                isFirstLocation = false;
+            }
+
+            @Override
+            public void onProviderEnabled(String provider) {}
+
+            @Override
+            public void onProviderDisabled(String provider) {}
+
+            @Override
+            public void onStatusChanged(String provider, int status, Bundle extras) {}
+        };
+        for (String provider : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+            try {
+                manager.requestLocationUpdates(provider, 1000L, 0f, listener, Looper.getMainLooper());
+                locationListener = listener;
+            } catch (IllegalArgumentException | SecurityException e) {
+                FileLog.e(e);
+            }
+        }
+    }
+
+    private void stopLocationUpdates() {
+        LocationListener listener = locationListener;
+        locationListener = null;
+        if (listener == null) {
+            return;
+        }
+        LocationManager manager = (LocationManager) ApplicationLoader.applicationContext.getSystemService(Context.LOCATION_SERVICE);
+        if (manager != null) {
+            try {
+                manager.removeUpdates(listener);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
     }
 
     public void setMessageObject(MessageObject message) {
@@ -2680,13 +2809,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             if (adapter != null) {
                 adapter.setMyLocationDenied(locationDenied, false);
             }
-            if (map != null) {
-                try {
-                    map.setMyLocationEnabled(true);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-            }
+            startLocationUpdates();
         } else if (id == NotificationCenter.locationPermissionDenied) {
             locationDenied = true;
             if (adapter != null) {
@@ -2795,6 +2918,8 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             undoView[0].hide(true, 0);
         }
         onResumeCalled = false;
+        stopCompass();
+        stopLocationUpdates();
         updateMapSnapshotRunning();
     }
 
@@ -2887,14 +3012,9 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
             }
         }
         onResumeCalled = true;
+        startCompass();
+        startLocationUpdates();
         pokeMapSnapshot();
-        if (map != null) {
-            try {
-                map.setMyLocationEnabled(true);
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-        }
         fixLayoutInternal(true);
         if (disablePermissionCheck()) {
             checkPermission = false;

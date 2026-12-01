@@ -136,6 +136,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SharedPrefsHelper;
 import org.telegram.messenger.TopicsController;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.NotificationsService;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
@@ -209,7 +210,7 @@ import org.telegram.ui.Components.PipRoundVideoView;
 import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
 import org.telegram.ui.Components.Premium.boosts.BoostPagerBottomSheet;
 import org.telegram.ui.Components.Premium.boosts.GiftInfoBottomSheet;
-import org.telegram.ui.Components.Premium.boosts.UserSelectorBottomSheet;
+import org.telegram.ui.Gifts.GiftRecipientSheet;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.SearchTagsList;
@@ -1601,7 +1602,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (GiftInfoBottomSheet.handleIntent(intent, progress)) {
             return true;
         }
-        if (UserSelectorBottomSheet.handleIntent(intent, progress)) {
+        if (GiftRecipientSheet.handleIntent(intent, progress)) {
             return true;
         }
         if (AndroidUtilities.handleProxyIntent(this, intent, true)) {
@@ -2855,7 +2856,12 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         if (progress != null) {
                                             progress.end();
                                         }
-                                        presentFragment(new TONIntroActivity());
+                                        // the built-in wallet, as the settings' Money row; without it the Gram Earnings
+                                        if (MessagesController.getInstance(intentAccount[0]).config.walletAvailable.get()) {
+                                            presentFragment(new org.telegram.ui.Wallet.WalletActivity());
+                                        } else {
+                                            presentFragment(new TONIntroActivity());
+                                        }
                                         return pushOpened;
                                     } else if (url.startsWith("tg:stars") || url.startsWith("tg://stars")) {
                                         if (progress != null) {
@@ -2873,7 +2879,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             if (progress != null) {
                                                 progress.end();
                                             }
-                                            UserSelectorBottomSheet.open(0, BirthdayController.getInstance(currentAccount).getState());
+                                            GiftRecipientSheet.open(BirthdayController.getInstance(currentAccount).getState());
                                             return pushOpened;
                                         }
 
@@ -6317,6 +6323,41 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
     }
 
+    // One-time offer to hide the push service notification. The app cannot create that
+    // channel blocked, so this takes the user straight to its switch.
+    private void showPushServiceHint() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !isResumed || isFinishing()) {
+            return;
+        }
+        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        if (preferences.getBoolean("pushServiceHintShown", false)) {
+            return;
+        }
+        if (!UserConfig.getInstance(currentAccount).isClientActivated()) {
+            return;
+        }
+        if (passcodeDialog != null && passcodeDialog.passcodeView.getVisibility() == View.VISIBLE) {
+            return;
+        }
+        if (!NotificationsService.isNotificationShown(this)) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Hide the push service notification?");
+        builder.setMessage("Forkgram keeps a notification in your shade so Android lets it stay connected for new messages. You can hide it: turn off \"Push Notifications Service\" on the next screen. Messages will still arrive.");
+        builder.setPositiveButton("Hide it", (dialog, which) -> {
+            try {
+                startActivity(NotificationsService.getChannelSettingsIntent(LaunchActivity.this));
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        });
+        builder.setNegativeButton("Keep it", null);
+        if (showAlertDialog(builder) != null) {
+            preferences.edit().putBoolean("pushServiceHintShown", true).apply();
+        }
+    }
+
     public Dialog showAlertDialog(AlertDialog.Builder builder) {
         try {
             AlertDialog dialog = builder.show();
@@ -7369,6 +7410,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         ApplicationLoader.mainInterfacePaused = false;
         MessagesController.getInstance(currentAccount).sortDialogs(null);
         showLanguageAlert(false);
+        AndroidUtilities.runOnUIThread(this::showPushServiceHint, 3000);
         Utilities.stageQueue.postRunnable(() -> {
             ApplicationLoader.mainInterfacePausedStageQueue = false;
             ApplicationLoader.mainInterfacePausedStageQueueTime = System.currentTimeMillis();

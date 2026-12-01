@@ -10,7 +10,7 @@ import org.telegram.ui.Components.URLSpanReplacement
 object UrlTracking {
     const val PASTE_SHARE_KEY = "stripTrackingOnPasteShare"
     const val OPEN_KEY = "stripTrackingOnOpen"
-    private val webUrl = Pattern.compile("""https?://[^\s<>"\p{Cc}]+""", Pattern.CASE_INSENSITIVE)
+    internal val webUrl = Pattern.compile("""https?://[^\s<>"\p{Cc}]+""", Pattern.CASE_INSENSITIVE)
 
     @JvmStatic
     fun isPasteShareEnabled() = MessagesController.getGlobalMainSettings().getBoolean(PASTE_SHARE_KEY, false)

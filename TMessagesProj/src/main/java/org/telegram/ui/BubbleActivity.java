@@ -59,8 +59,9 @@ public class BubbleActivity extends BasePermissionsActivity implements INavigati
     private Runnable lockRunnable;
 
     private long dialogId;
+    // Account whose ConnectionsManager this activity holds a resume on, -1 if none.
     private int networkResumedAccount = -1;
-    private boolean isStarted;
+    private boolean isResumed;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -181,7 +182,8 @@ public class BubbleActivity extends BasePermissionsActivity implements INavigati
         actionBarLayout.removeAllFragments();
         actionBarLayout.addFragmentToStack(chatActivity);
         AccountInstance.getInstance(currentAccount).getNotificationsController().setOpenedInBubble(dialogId, true);
-        if (isStarted && networkResumedAccount != currentAccount) {
+        if (isResumed && networkResumedAccount != currentAccount) {
+            // Resumed before the account was known (passcode was showing), or the account changed.
             pauseNetwork();
             resumeNetwork();
         }
@@ -233,22 +235,10 @@ public class BubbleActivity extends BasePermissionsActivity implements INavigati
     }
 
     @Override
-    protected void onStart() {
-        super.onStart();
-        isStarted = true;
-        resumeNetwork();
-    }
-
-    @Override
-    protected void onStop() {
-        isStarted = false;
-        pauseNetwork();
-        super.onStop();
-    }
-
-    @Override
     protected void onPause() {
         super.onPause();
+        isResumed = false;
+        pauseNetwork();
         actionBarLayout.onPause();
         ApplicationLoader.externalInterfacePaused = true;
         onPasscodePause();
@@ -298,6 +288,8 @@ public class BubbleActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onResume() {
         super.onResume();
+        isResumed = true;
+        resumeNetwork();
         actionBarLayout.onResume();
         ApplicationLoader.externalInterfacePaused = false;
         onPasscodeResume();

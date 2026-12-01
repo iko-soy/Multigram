@@ -129,15 +129,58 @@ object LinkReplacements {
                     ends.add(matcher.end())
                     replacements.add(expand(matcher, rule.replacement))
                 }
+                val twitterCleanup = cleanRewrittenTwitterLinks(text, starts, ends, replacements)
                 for (a in starts.indices.reversed()) {
                     text.replace(starts[a], ends[a], replacements[a])
                     changed = true
+                }
+                for ((start, end, replacement) in twitterCleanup.asReversed()) {
+                    text.replace(start, end, replacement)
                 }
             } catch (e: Exception) {
                 FileLog.e(e)
             }
         }
         return changed
+    }
+
+    private fun cleanRewrittenTwitterLinks(
+        text: CharSequence,
+        starts: List<Int>,
+        ends: List<Int>,
+        replacements: List<String>
+    ): List<Triple<Int, Int, String>> {
+        if (starts.isEmpty() || '?' !in text) return emptyList()
+        val cleanup = ArrayList<Triple<Int, Int, String>>()
+        val urls = UrlTracking.webUrl.matcher(text)
+        var edit = 0
+        var shift = 0
+        while (urls.find()) {
+            val url = urls.group().trimEnd('.', ',', '!', ')', ']', '}')
+            if (!TrackingParameters.isTwitterShareUrl(url)) continue
+            val start = urls.start()
+            val end = start + url.length
+            while (edit < starts.size && ends[edit] <= start) {
+                shift += replacements[edit].length - (ends[edit] - starts[edit])
+                edit++
+            }
+            if (edit == starts.size || starts[edit] !in start until end) continue
+            var last = edit
+            while (last < starts.size && starts[last] < end && ends[last] <= end) last++
+            if (last < starts.size && starts[last] < end) continue
+
+            val rewritten = StringBuilder(url)
+            for (index in last - 1 downTo edit) {
+                rewritten.replace(starts[index] - start, ends[index] - start, replacements[index])
+            }
+            val replacement = rewritten.toString()
+            val cleaned = TrackingParameters.cleanTwitterReplacement(url, replacement)
+            if (cleaned != replacement) {
+                val rewrittenStart = start + shift
+                cleanup.add(Triple(rewrittenStart, rewrittenStart + replacement.length, cleaned))
+            }
+        }
+        return cleanup
     }
 
     private fun expand(matcher: Matcher, replacement: String): String {

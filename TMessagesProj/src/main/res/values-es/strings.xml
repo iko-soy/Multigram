@@ -1659,8 +1659,6 @@
     <string name="HideContactsTabInfo">Oculta Contactos en la barra inferior. El selector de contactos sigue disponible en Chats → Nuevo mensaje. Reinicia la aplicación para aplicar el cambio.</string>
     <string name="GifPlaybackControls">Controles de reproducción de GIF</string>
     <string name="GifPlaybackControlsInfo">Muestra los controles de reproducción y la barra de progreso para los GIF basados en vídeo en el visor multimedia.</string>
-    <string name="PushServiceChannelSettings">Notificación del servicio push</string>
-    <string name="PushServiceChannelSettingsInfo">Muestra u oculta solo esta notificación en los ajustes de Android.</string>
     <string name="RssPodcasts">Podcasts</string>
     <string name="RssPodcastsInfo">Muestra Podcasts en el menú de chats. Las fuentes y el audio se cargan directamente desde sus servidores HTTPS.</string>
     <string name="PodcastAddFeed">Añadir fuente</string>
@@ -1679,4 +1677,6 @@
     <string name="PodcastOpenEpisode">Mostrar episodio en Podcasts</string>
     <string name="ImportedVoiceWaveform">Enviar OGG como mensaje de voz</string>
     <string name="ImportedVoiceWaveformInfo">Envía archivos Ogg Opus como mensajes de voz con una forma de onda aleatoria nueva cada vez.</string>
+    <string name="BluetoothCallControls">Controles de llamadas por Bluetooth</string>
+    <string name="BluetoothCallControlsInfo">Experimental. Los dispositivos Bluetooth compatibles pueden mostrar, aceptar y rechazar llamadas de voz entrantes. No se comparten los datos de quien llama.</string>
 </resources>

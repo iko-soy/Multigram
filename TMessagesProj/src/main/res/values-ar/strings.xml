@@ -1587,8 +1587,6 @@
     <string name="HideContactsTabInfo">إخفاء جهات الاتصال من الشريط السفلي. يبقى منتقي جهات الاتصال متاحًا عبر الدردشات ← رسالة جديدة. أعد تشغيل التطبيق لتطبيق التغيير.</string>
     <string name="GifPlaybackControls">عناصر التحكم في تشغيل GIF</string>
     <string name="GifPlaybackControlsInfo">إظهار عناصر التحكم في التشغيل والتنقل الزمني لصور GIF المستندة إلى فيديو في عارض الوسائط.</string>
-    <string name="PushServiceChannelSettings">إشعار خدمة الدفع</string>
-    <string name="PushServiceChannelSettingsInfo">أظهر هذا الإشعار وحده أو أخفه في إعدادات أندرويد.</string>
     <string name="RssPodcasts">البودكاست</string>
     <string name="RssPodcastsInfo">أظهر البودكاست في قائمة المحادثات. تُحمَّل الخلاصات والصوت مباشرة من مضيفي HTTPS.</string>
     <string name="PodcastAddFeed">إضافة خلاصة</string>
@@ -1607,4 +1605,6 @@
     <string name="PodcastOpenEpisode">إظهار الحلقة في البودكاست</string>
     <string name="ImportedVoiceWaveform">إرسال OGG كرسالة صوتية</string>
     <string name="ImportedVoiceWaveformInfo">أرسل ملفات Ogg Opus كرسائل صوتية بشكل موجي عشوائي جديد في كل مرة.</string>
+    <string name="BluetoothCallControls">التحكم في المكالمات عبر بلوتوث</string>
+    <string name="BluetoothCallControlsInfo">ميزة تجريبية. يمكن لأجهزة بلوتوث المتوافقة عرض المكالمات الصوتية الواردة والرد عليها أو رفضها. لا تُشارك بيانات المتصل.</string>
 </resources>

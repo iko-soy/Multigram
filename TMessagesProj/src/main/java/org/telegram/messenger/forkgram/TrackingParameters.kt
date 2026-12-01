@@ -28,13 +28,25 @@ internal object TrackingParameters {
         null
     }
 
-    fun clean(url: String): String {
+    fun isTwitterShareUrl(url: String): Boolean =
+        '?' in url && host(url)?.let { it.isDomain("twitter.com") || it.isDomain("x.com") } == true
+
+    fun cleanTwitterReplacement(original: String, rewritten: String): String =
+        if (host(original) != host(rewritten)) clean(rewritten, twitterOnly = true) else rewritten
+
+    private fun host(url: String): String? = parse(url)?.host?.lowercase(Locale.ROOT)?.trimEnd('.')
+
+    private fun parse(url: String): URI? = try {
+        URI(url)
+    } catch (_: URISyntaxException) {
+        null
+    }
+
+    fun clean(url: String): String = clean(url, twitterOnly = false)
+
+    private fun clean(url: String, twitterOnly: Boolean): String {
         if (url.length > 10000 || '?' !in url) return url
-        val parsed = try {
-            URI(url)
-        } catch (_: URISyntaxException) {
-            return url
-        }
+        val parsed = parse(url) ?: return url
         if (!parsed.scheme.equals("https", true) && !parsed.scheme.equals("http", true)) return url
         val host = parsed.host?.lowercase(Locale.ROOT)?.trimEnd('.') ?: return url
         if (parsed.rawUserInfo != null || sensitivePath.containsMatchIn(parsed.path.orEmpty()) ||
@@ -51,10 +63,13 @@ internal object TrackingParameters {
             }) return url
         val youtube = host.isDomain("youtube.com") || host == "youtu.be"
         val instagram = host.isDomain("instagram.com")
+        val twitter = twitterOnly || host.isDomain("twitter.com") || host.isDomain("x.com") ||
+            host.isDomain("fixupx.com")
         val kept = parts.filterIndexed { index, _ ->
             val name = names[index]
-            name !in tracking && name?.startsWith("utm_") != true &&
-                !(name == "si" && youtube) && !(name == "igsh" && instagram)
+            !(twitter && (name == "a" || name == "s")) &&
+                (twitterOnly || (name !in tracking && name?.startsWith("utm_") != true &&
+                    !(name == "si" && youtube) && !(name == "igsh" && instagram)))
         }
         if (kept.size == parts.size) return url
         val fragment = parsed.rawFragment?.let { "#$it" }.orEmpty()

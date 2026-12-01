@@ -30,6 +30,7 @@ public class ContactsWidgetProvider extends AppWidgetProvider {
             int appWidgetId = appWidgetIds[i];
             updateWidget(context, appWidgetManager, appWidgetId);
         }
+        // After updateWidget, which stores the widget's account.
         MessagesStorage.invalidateUnsavedWidgetIds();
     }
 
@@ -86,7 +87,6 @@ public class ContactsWidgetProvider extends AppWidgetProvider {
                 SharedPreferences.Editor editor = preferences.edit();
                 editor.putInt("account" + appWidgetId, UserConfig.selectedAccount);
                 editor.putInt("type" + appWidgetId, EditWidgetActivity.TYPE_CHATS).commit();
-                MessagesStorage.invalidateUnsavedWidgetIds();
             }
             ArrayList<Long> selectedDialogs = new ArrayList<>();
             if (accountId >= 0) {

@@ -1719,8 +1719,6 @@
     <string name="HideContactsTabInfo">Blendet Kontakte in der unteren Leiste aus. Die Kontaktauswahl bleibt über Chats → Neue Nachricht verfügbar. App neu starten, um die Änderung anzuwenden.</string>
     <string name="GifPlaybackControls">GIF-Wiedergabesteuerung</string>
     <string name="GifPlaybackControlsInfo">Zeigt Wiedergabesteuerung und Zeitleiste für videobasierte GIFs in der Medienansicht.</string>
-    <string name="PushServiceChannelSettings">Benachrichtigung des Push-Dienstes</string>
-    <string name="PushServiceChannelSettingsInfo">Nur diese Benachrichtigung in den Android-Einstellungen ein- oder ausblenden.</string>
     <string name="RssPodcasts">Podcasts</string>
     <string name="RssPodcastsInfo">Zeige Podcasts im Menü der Chatliste. Feeds und Audio werden direkt von ihren HTTPS-Hosts geladen.</string>
     <string name="PodcastAddFeed">Feed hinzufügen</string>
@@ -1739,4 +1737,6 @@
     <string name="PodcastOpenEpisode">Folge in Podcasts anzeigen</string>
     <string name="ImportedVoiceWaveform">OGG als Sprachnachricht senden</string>
     <string name="ImportedVoiceWaveformInfo">Ogg-Opus-Dateien als Sprachnachrichten mit einer neuen zufälligen Wellenform senden.</string>
+    <string name="BluetoothCallControls">Anrufsteuerung über Bluetooth</string>
+    <string name="BluetoothCallControlsInfo">Experimentell. Kompatible Bluetooth-Geräte können eingehende Sprachanrufe anzeigen, annehmen und ablehnen. Anruferdaten werden nicht weitergegeben.</string>
 </resources>
