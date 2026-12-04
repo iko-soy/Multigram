@@ -774,10 +774,10 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                 getNotificationsController().updateBadge();
             } else if (position == notificationsServiceConnectionRow) {
                 SharedPreferences preferences = MessagesController.getNotificationsSettings(currentAccount);
-                enabled = preferences.getBoolean("pushConnection", getMessagesController().backgroundConnection);
+                enabled = preferences.getBoolean("pushConnection", getMessagesController().config.backgroundConnection.get());
                 SharedPreferences.Editor editor = preferences.edit();
                 editor.putBoolean("pushConnection", !enabled);
-                enabled = preferences.getBoolean("pushService", getMessagesController().keepAliveService);
+                enabled = preferences.getBoolean("pushService", getMessagesController().config.keepAliveService.get());
                 editor.putBoolean("pushService", !enabled);
                 editor.commit();
                 if (!enabled) {
@@ -1162,7 +1162,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     } else if (position == androidAutoAlertRow) {
                         checkCell.setTextAndCheck("Android Auto", preferences.getBoolean("EnableAutoNotifications", false), true);
                     } else if (position == notificationsServiceConnectionRow) {
-                        checkCell.setTextAndValueAndCheck(getString("NotificationsServiceConnection", R.string.NotificationsServiceConnection), "If disabled, you won't be notified of new messages unless you enabled UnifiedPush", preferences.getBoolean("pushConnection", getMessagesController().backgroundConnection), true, true);
+                        checkCell.setTextAndValueAndCheck(getString("NotificationsServiceConnection", R.string.NotificationsServiceConnection), "If disabled, you won't be notified of new messages unless you enabled UnifiedPush", preferences.getBoolean("pushConnection", getMessagesController().config.backgroundConnection.get()), true, true);
                     } else if (position == badgeNumberShowRow) {
                         checkCell.setTextAndCheck(getString("BadgeNumberShow", R.string.BadgeNumberShow), getNotificationsController().showBadgeNumber, true);
                     } else if (position == badgeNumberMutedRow) {

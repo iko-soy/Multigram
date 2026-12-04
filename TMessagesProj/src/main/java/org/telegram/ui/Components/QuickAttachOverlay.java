@@ -27,15 +27,22 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
-import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.GalleryPhotoPool;
 import org.telegram.messenger.R;
 import org.telegram.messenger.forkgram.QuickAttachConfig;
 import org.telegram.ui.ActionBar.Theme;
 
+import org.telegram.utils.gallery.GalleryAlbum;
+import org.telegram.utils.gallery.GallerySnapshot;
+import org.telegram.utils.gallery.GalleryStore;
+
 import java.util.ArrayList;
 import java.util.List;
 
-public class QuickAttachOverlay extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+public class QuickAttachOverlay extends FrameLayout {
+    private final GalleryPhotoPool galleryPhotoPool = new GalleryPhotoPool();
+    private final GalleryStore.Listener galleryListener = GalleryStore.weakListener(this,
+        (overlay, current, guids) -> overlay.refreshPhotoCards());
 
     public interface Delegate {
         void onCameraSelected();
@@ -241,10 +248,8 @@ public class QuickAttachOverlay extends FrameLayout implements NotificationCente
 
         sourceButton.setVisibility(View.INVISIBLE);
 
-        MediaController.AlbumEntry album = MediaController.allPhotosAlbumEntry != null
-                ? MediaController.allPhotosAlbumEntry
-                : MediaController.allMediaAlbumEntry;
-        ArrayList<MediaController.PhotoEntry> photos = (album != null && album.photos != null) ? album.photos : null;
+        galleryPhotoPool.clear();
+        GalleryAlbum album = recentAlbum();
 
         for (CardItem item : cardItems) {
             removeView(item.view);
@@ -253,9 +258,9 @@ public class QuickAttachOverlay extends FrameLayout implements NotificationCente
 
         newestFirst = QuickAttachConfig.newestFirst();
 
-        MediaController.PhotoEntry p0 = (photos != null && photos.size() > 0) ? photos.get(0) : null;
-        MediaController.PhotoEntry p1 = (photos != null && photos.size() > 1) ? photos.get(1) : null;
-        MediaController.PhotoEntry p2 = (photos != null && photos.size() > 2) ? photos.get(2) : null;
+        MediaController.PhotoEntry p0 = recentEntry(album, 0);
+        MediaController.PhotoEntry p1 = recentEntry(album, 1);
+        MediaController.PhotoEntry p2 = recentEntry(album, 2);
 
         cardItems.add(createCameraCard());
         if (newestFirst) {
@@ -274,8 +279,11 @@ public class QuickAttachOverlay extends FrameLayout implements NotificationCente
         bringChildToFront(settingsButton);
         bringChildToFront(cancelButton);
 
-        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.albumsDidLoad);
-        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.albumsDidLoad);
+        GalleryStore.getInstance().removeListener(galleryListener);
+        GalleryStore.getInstance().addListener(galleryListener);
+        if (GalleryStore.getInstance().snapshot() == null) {
+            GalleryStore.getInstance().load(0);
+        }
 
         int count = cardItems.size();
         int stripWidth = count * itemSide + (count - 1) * itemSpacing;
@@ -518,21 +526,25 @@ public class QuickAttachOverlay extends FrameLayout implements NotificationCente
         return gd;
     }
 
-    @Override
-    public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.albumsDidLoad) {
-            refreshPhotoCards();
+    private GalleryAlbum recentAlbum() {
+        GallerySnapshot snapshot = GalleryStore.getInstance().snapshot();
+        if (snapshot == null) {
+            return null;
         }
+        return snapshot.allPhotos != null ? snapshot.allPhotos : snapshot.allMedia;
+    }
+
+    private MediaController.PhotoEntry recentEntry(GalleryAlbum album, int index) {
+        return album != null && index >= 0 && index < album.items.length
+            ? galleryPhotoPool.get(album.items[index]) : null;
     }
 
     private void refreshPhotoCards() {
         if (dismissing || cardItems.isEmpty()) {
             return;
         }
-        MediaController.AlbumEntry album = MediaController.allPhotosAlbumEntry != null
-                ? MediaController.allPhotosAlbumEntry
-                : MediaController.allMediaAlbumEntry;
-        ArrayList<MediaController.PhotoEntry> photos = (album != null && album.photos != null) ? album.photos : null;
+        galleryPhotoPool.clear();
+        GalleryAlbum album = recentAlbum();
 
         for (int slot = 1; slot < cardItems.size(); slot++) {
             CardItem card = cardItems.get(slot);
@@ -540,7 +552,7 @@ public class QuickAttachOverlay extends FrameLayout implements NotificationCente
                 continue;
             }
             int photoIndex = newestFirst ? slot - 1 : cardItems.size() - 1 - slot;
-            MediaController.PhotoEntry entry = (photos != null && photos.size() > photoIndex) ? photos.get(photoIndex) : null;
+            MediaController.PhotoEntry entry = recentEntry(album, photoIndex);
             if (sameEntry(entry, card.boundEntry)) {
                 continue;
             }
@@ -835,7 +847,7 @@ public class QuickAttachOverlay extends FrameLayout implements NotificationCente
     }
 
     private void cleanupAndRemove() {
-        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.albumsDidLoad);
+        GalleryStore.getInstance().removeListener(galleryListener);
         if (originalAttachButton != null) {
             originalAttachButton.setVisibility(View.VISIBLE);
         }
@@ -850,7 +862,7 @@ public class QuickAttachOverlay extends FrameLayout implements NotificationCente
     public void detach() {
         dismissing = true;
         presenting = false;
-        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.albumsDidLoad);
+        GalleryStore.getInstance().removeListener(galleryListener);
         if (originalAttachButton != null) {
             originalAttachButton.setVisibility(View.VISIBLE);
             originalAttachButton = null;

@@ -1094,7 +1094,7 @@ public class TranslateController extends BaseController {
                     }
                 }
 
-                final String method = ForkOfflineTranslate.method(getMessagesController().translationsAutoEnabled);
+                final String method = ForkOfflineTranslate.method(getMessagesController().config.translationsAutoEnabled.get());
                 if ("offline".equals(method)) {
                     final String toLanguage = pendingTranslation1.language;
                     for (int i = 0; i < pendingTranslation1.messageIds.size(); ++i) {

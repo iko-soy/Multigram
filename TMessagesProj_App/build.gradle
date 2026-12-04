@@ -42,16 +42,14 @@ def readBuildProp = { String key, Object fallback ->
 }
 
 android {
-    compileSdkVersion 36
+    compileSdk 36
     buildToolsVersion '36.0.0'
 
     defaultConfig.applicationId = "org.forkclient.messenger"
 
 
-    lintOptions {
-        disable 'MissingTranslation'
-        disable 'ExtraTranslation'
-        disable 'BlockedPrivateApi'
+    lint {
+        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
     }
 
     compileOptions {
@@ -66,7 +64,7 @@ android {
         localeFilters += ["zz"]
     }
 
-    packagingOptions {
+    packaging {
         jniLibs {
             useLegacyPackaging = true
         }
@@ -130,7 +128,7 @@ android {
             minifyEnabled true
             shrinkResources false
             multiDexEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), '../TMessagesProj/proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
         }
 
         HA {
@@ -140,7 +138,7 @@ android {
             applicationIdSuffix appSuffix
             minifyEnabled true
             multiDexEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), '../TMessagesProj/proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
         }
 
         standalone {
@@ -151,7 +149,7 @@ android {
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), '../TMessagesProj/proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
         }
 
         release {
@@ -162,7 +160,7 @@ android {
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), '../TMessagesProj/proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
         }
     }
 
@@ -182,15 +180,12 @@ android {
         manifest.srcFile '../TMessagesProj/config/' + flavorsConfig + '/AndroidManifest.xml'
     }
 
-    flavorDimensions "minApi"
+    flavorDimensions = ["minApi"]
 
     productFlavors {
         bundleAfat {
             ndk {
                 abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
-            }
-            ext {
-                abiVersionCode = 1
             }
             buildConfigField "boolean", "BUNDLE", "true"
         }
@@ -208,9 +203,7 @@ android {
                 manifest.srcFile '../TMessagesProj/config/' + flavorsConfig + '/AndroidManifest_standalone.xml'
             }
             minSdkVersion 23
-            ext {
-                abiVersionCode = 2
-            }
+
             buildConfigField "boolean", "BUNDLE", "true"
         }
 
@@ -226,9 +219,6 @@ android {
             }
             sourceSets.standalone {
                 manifest.srcFile '../TMessagesProj/config/' + flavorsConfig + '/AndroidManifest_standalone.xml'
-            }
-            ext {
-                abiVersionCode = 9
             }
             buildConfigField "boolean", "BUNDLE", "false"
         }
@@ -246,9 +236,7 @@ android {
             sourceSets.standalone {
                 manifest.srcFile '../TMessagesProj/config/' + flavorsConfig + '/AndroidManifest_standalone.xml'
             }
-            ext {
-                abiVersionCode = 7
-            }
+
         }
         afatFd_v8a {
             ndk {
@@ -263,9 +251,7 @@ android {
             sourceSets.standalone {
                 manifest.srcFile '../TMessagesProj/config/' + flavorsConfig + '/AndroidManifest_standalone.xml'
             }
-            ext {
-                abiVersionCode = 8
-            }
+
         }
         forkTest {
             ndk {
@@ -275,41 +261,15 @@ android {
             sourceSets.debug {
                 manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
             }
-            ext {
-                abiVersionCode = 11
-            }
         }
 //
     }
 
     defaultConfig.versionCode = Integer.parseInt(Utils['getVersionCode']())
 
-    applicationVariants.all { variant ->
-        variant.outputs.all { output ->
-            if (!fdroid) {
-                outputFileName = "app.apk"
-            }
-            output.versionCodeOverride = defaultConfig.versionCode * 10 + variant.productFlavors.get(0).abiVersionCode
-        }
-    }
-
-    task wrapper(type: Wrapper) {
-        gradleVersion = '7.0.4'
-    }
-
-    task prepareKotlinBuildScriptModel {
-    }
-
-    variantFilter { variant ->
-        def names = variant.flavors*.name
-        if (variant.buildType.name != "release" && !names.contains("afat") && !names.contains("forkTest")) {
-            setIgnore(true)
-        }
-    }
-
     defaultConfig {
-        minSdkVersion 23
-        targetSdkVersion 36
+        minSdk 23
+        targetSdk 36
         versionName Utils['getVersionName']()
         ndkVersion "27.2.12479018"
 
@@ -329,7 +289,15 @@ android {
     }
     namespace 'org.telegram.messenger.regular'
 
-    lintOptions {
-        checkReleaseBuilds false
+    lint {
+        checkReleaseBuilds = false
     }
 }
+
+// Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
+telegramApp {
+    if (!Utils['isFdroid']()) {
+        apkName = "app.apk"
+    }
+}
+
