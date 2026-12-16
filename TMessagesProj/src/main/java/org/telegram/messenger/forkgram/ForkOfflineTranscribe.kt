@@ -16,6 +16,7 @@ object ForkOfflineTranscribe {
     const val SUGGESTED_FDROID_URL = "https://f-droid.org/packages/$SUGGESTED_PACKAGE/"
 
     private const val PROVIDER_PREF = "offlineSttProvider"
+    private const val VOICE_PROVIDER_CONSENT_PREF = "voiceSttProviderConsent"
     private const val LEGACY_ENABLED_PREF = "offlineSttEnabled"
     private const val LEGACY_PACKAGE = "org.forkclient.transcriber"
     private const val CACHE_TTL_MS = 15000L
@@ -69,9 +70,18 @@ object ForkOfflineTranscribe {
     @JvmStatic
     fun setProvider(provider: TranscriberProvider?) {
         val settings = MessagesController.getGlobalMainSettings()
-        settings.edit().putString(PROVIDER_PREF, provider?.id() ?: "").remove(LEGACY_ENABLED_PREF).apply()
+        settings.edit()
+            .putString(PROVIDER_PREF, provider?.id() ?: "")
+            .putString(VOICE_PROVIDER_CONSENT_PREF, provider?.id() ?: "")
+            .remove(LEGACY_ENABLED_PREF)
+            .apply()
         invalidate()
     }
+
+    @JvmStatic
+    fun hasVoiceConsent(providerId: String): Boolean =
+        providerId.isNotEmpty() && providerId ==
+            MessagesController.getGlobalMainSettings().getString(VOICE_PROVIDER_CONSENT_PREF, null)
 
     @JvmStatic
     fun selectedProvider(): TranscriberProvider? {
@@ -122,6 +132,18 @@ object ForkOfflineTranscribe {
         onFinal: BiConsumer<String?, Exception?>
     ): TranscriptionCancellable? {
         val provider = selectedProvider() ?: return null
+        return requestTranscription(provider, audioFilePath, languageHint, onProgress, onSegment, onFinal)
+    }
+
+    @JvmStatic
+    fun requestTranscription(
+        provider: TranscriberProvider,
+        audioFilePath: String,
+        languageHint: String?,
+        onProgress: Consumer<String>,
+        onSegment: Consumer<SubtitleSegment>,
+        onFinal: BiConsumer<String?, Exception?>
+    ): TranscriptionCancellable? {
         val transcriber = transcriberFor(provider) ?: return null
         return transcriber.requestTranscription(audioFilePath, languageHint, onProgress, onSegment, onFinal)
     }

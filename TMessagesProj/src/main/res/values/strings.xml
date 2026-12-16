@@ -2295,8 +2295,10 @@
     <string name="CloudflareEnableSTT">Use Cloudflare for Voice-to-Text</string>
     <string name="OfflineTranscription">Offline Voice-to-Text</string>
     <string name="OfflineTranscriptionUnavailable">No on-device transcription app is installed. Install one, such as **Scrib** from F-Droid, to transcribe voice messages without sending them anywhere.</string>
-    <string name="OfflineTranscriptionInfo">Transcription runs on your device through a separate engine app, such as **Scrib** on F-Droid.</string>
+    <string name="OfflineTranscriptionInfo">A separate app, such as **Scrib** on F-Droid, transcribes audio. It may use a server, depending on its settings.</string>
     <string name="OfflineTranscriptionMissing">App not installed</string>
+    <string name="ExternalVoiceTranscriptionConsent">Pass voice messages you choose to transcribe to %1$s? That app may send the audio to a server configured there. Secret chats always stay on this device.</string>
+    <string name="ExternalVoiceTranscriptionSelectAgain">Check the transcription app in Fork Settings and select it again.</string>
     <string name="OfflineTranscriptionNoModel">No model downloaded yet. Open %1$s to download a language model.</string>
     <string name="VideoSubtitles">Subtitles</string>
     <string name="VideoSubtitlesGenerating">Generating subtitles…</string>

@@ -32,6 +32,9 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.forkgram.ForkOfflineTranscribe;
+import org.telegram.messenger.forkgram.TranscriberProvider;
+import org.telegram.messenger.forkgram.VoiceTranscriptionRoute;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -694,7 +697,15 @@ public class TranscribeButton {
         long dialogId = DialogObject.getPeerDialogId(peer);
         int messageId = messageObject.messageOwner.id;
         if (open) {
-            boolean offlineRetry = TextUtils.isEmpty(messageObject.messageOwner.voiceTranscription) && org.telegram.messenger.forkgram.ForkOfflineTranscribe.isActive();
+            final boolean secret = isSecret(messageObject);
+            final String providerId = secret ? "" : ForkOfflineTranscribe.selectedProviderId();
+            final TranscriberProvider provider = providerId.isEmpty() ? null : ForkOfflineTranscribe.selectedProvider();
+            final boolean providerAvailable = provider != null && providerId.equals(provider.id());
+            final VoiceTranscriptionRoute voiceRoute = VoiceTranscriptionRoute.select(
+                secret, useLocal(messageObject), !providerId.isEmpty(), providerAvailable,
+                ForkOfflineTranscribe.hasVoiceConsent(providerId));
+            boolean offlineRetry = TextUtils.isEmpty(messageObject.messageOwner.voiceTranscription)
+                && voiceRoute == VoiceTranscriptionRoute.EXTERNAL;
             if (messageObject.messageOwner.voiceTranscription != null && messageObject.messageOwner.voiceTranscriptionFinal && (!messageObject.messageOwner.voiceTranscriptionLocal || useLocal(messageObject)) && !offlineRetry) {
                 TranscribeButton.openVideoTranscription(messageObject);
                 messageObject.messageOwner.voiceTranscriptionOpen = true;
@@ -702,7 +713,7 @@ public class TranscribeButton {
                 AndroidUtilities.runOnUIThread(() -> {
                     NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject, null, null, (Boolean) true, (Boolean) true);
                 });
-            } else if (useLocal(messageObject)) {
+            } else if (voiceRoute == VoiceTranscriptionRoute.BUILT_IN) {
                 // [DICTATION] the model isn't here and won't download by itself (auto-download off for this network):
                 // nothing would transcribe — the speech settings instead, where it's downloaded by hand
                 final org.telegram.ui.Dictation.DictationAsr.Route route = org.telegram.ui.Dictation.DictationAsr.route(
@@ -712,13 +723,19 @@ public class TranscribeButton {
                 } else {
                     transcribeLocally(messageObject, delegate);
                 }
-            } else if (isSecret(messageObject)) {
-                localFailed(messageObject); // nothing to ask the server about: it has no such message
+            } else if (voiceRoute == VoiceTranscriptionRoute.BLOCKED) {
+                if (secret) {
+                    localFailed(messageObject);
+                } else {
+                    NotificationCenter.getGlobalInstance().postNotificationName(
+                        NotificationCenter.showBulletin, Bulletin.TYPE_ERROR,
+                        LocaleController.getString(R.string.ExternalVoiceTranscriptionSelectAgain));
+                }
             } else {
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d("sending Transcription request, msg_id=" + messageId + " dialog_id=" + dialogId);
                 }
-                if (org.telegram.messenger.forkgram.ForkOfflineTranscribe.isActive()) {
+                if (voiceRoute == VoiceTranscriptionRoute.EXTERNAL) {
                     File path = null;
                     String attachPath = messageObject.messageOwner.attachPath;
                     if (!TextUtils.isEmpty(attachPath)) {
@@ -747,7 +764,7 @@ public class TranscribeButton {
                         transcribeOperationsByDialogPosition = new HashMap<>();
                     }
                     transcribeOperationsByDialogPosition.put(reqInfoHash(messageObject), messageObject);
-                    org.telegram.messenger.forkgram.TranscriptionCancellable cancellable = org.telegram.messenger.forkgram.ForkOfflineTranscribe.requestTranscription(path.getAbsolutePath(), "", (partial) -> AndroidUtilities.runOnUIThread(() -> {
+                    org.telegram.messenger.forkgram.TranscriptionCancellable cancellable = ForkOfflineTranscribe.requestTranscription(provider, path.getAbsolutePath(), "", (partial) -> AndroidUtilities.runOnUIThread(() -> {
                         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject, (Long) id, (String) partial, (Boolean) true, (Boolean) false);
                     }), (segment) -> {
                     }, (text, exception) -> {
@@ -787,6 +804,12 @@ public class TranscribeButton {
                             offlineTranscribeOperations = new HashMap<>();
                         }
                         offlineTranscribeOperations.put(reqInfoHash(messageObject), cancellable);
+                    } else {
+                        transcribeOperationsByDialogPosition.remove(reqInfoHash(messageObject));
+                        NotificationCenter.getInstance(account).postNotificationName(
+                            NotificationCenter.voiceTranscriptionUpdate, messageObject);
+                        NotificationCenter.getInstance(account).postNotificationName(
+                            NotificationCenter.updateTranscriptionLock);
                     }
                     return;
                 }
@@ -1039,6 +1062,10 @@ public class TranscribeButton {
      */
     private static boolean isCloudPending(MessageObject messageObject) {
         if (messageObject == null || messageObject.messageOwner == null || !useLocal(messageObject) || isSecret(messageObject)) return false;
+        if (isOfflineTranscribing(messageObject)
+            || ForkOfflineTranscribe.hasVoiceConsent(ForkOfflineTranscribe.selectedProviderId())) {
+            return false;
+        }
         final TLRPC.Message owner = messageObject.messageOwner;
         if (owner.voiceTranscriptionLocal || owner.voiceTranscriptionFinal || localTranscriptions.containsKey(reqInfoHash(messageObject))) return false;
         return owner.voiceTranscriptionOpen || isTranscribing(messageObject); // a reply with "pending", or the request still on its way

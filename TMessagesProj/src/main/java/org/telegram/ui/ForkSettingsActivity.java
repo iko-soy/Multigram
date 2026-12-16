@@ -1714,9 +1714,23 @@ public class ForkSettingsActivity extends BaseFragment {
         View footer = createEngineInfoView(activity, R.string.OfflineTranscriptionInfo, ForkOfflineTranscribe.SUGGESTED_FDROID_URL);
         showRadioDialog(LocaleController.getString(R.string.OfflineTranscription), options, selectedIndex, footer, index -> {
             org.telegram.messenger.forkgram.TranscriberProvider selected = index == 0 ? null : providers.get(index - 1);
-            org.telegram.messenger.forkgram.ForkOfflineTranscribe.setProvider(selected);
-            listView.adapter.update(false);
-            if (selected != null) {
+            if (selected == null) {
+                ForkOfflineTranscribe.setProvider(null);
+                listView.adapter.update(false);
+            } else if (!ForkOfflineTranscribe.hasVoiceConsent(selected.id())) {
+                new AlertDialog.Builder(activity)
+                    .setTitle(LocaleController.getString(R.string.OfflineTranscription))
+                    .setMessage(LocaleController.formatString(R.string.ExternalVoiceTranscriptionConsent, selected.label))
+                    .setPositiveButton(LocaleController.getString(R.string.OK), (dialog, which) -> {
+                        ForkOfflineTranscribe.setProvider(selected);
+                        listView.adapter.update(false);
+                        warnIfModelMissing(selected);
+                    })
+                    .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                    .show();
+            } else {
+                ForkOfflineTranscribe.setProvider(selected);
+                listView.adapter.update(false);
                 warnIfModelMissing(selected);
             }
         });
