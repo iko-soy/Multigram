@@ -1029,7 +1029,10 @@ public class ForkSettingsActivity extends BaseFragment {
         } else if (id == ID_UPDATE_CHECK_INTERVAL) {
             showUpdateIntervalDialog();
         } else if (id == ID_DISABLE_TABLET_MODE) {
-            SharedConfig.toggleForceDisableTabletMode();
+            if (!SharedConfig.toggleForceDisableTabletMode()) {
+                org.telegram.ui.Components.BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.ErrorOccurred)).show();
+                return;
+            }
             setCellChecked(view, SharedConfig.forceDisableTabletMode);
             Activity activity = getParentActivity();
             if (activity != null) {
