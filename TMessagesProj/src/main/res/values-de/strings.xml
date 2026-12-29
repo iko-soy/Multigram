@@ -1743,4 +1743,6 @@
     <string name="ImportedVoiceWaveformInfo">Ogg-Opus-Dateien als Sprachnachrichten mit einer neuen zufälligen Wellenform senden.</string>
     <string name="BluetoothCallControls">Anrufsteuerung über Bluetooth</string>
     <string name="BluetoothCallControlsInfo">Experimentell. Kompatible Bluetooth-Geräte können eingehende Sprachanrufe anzeigen, annehmen und ablehnen. Anruferdaten werden nicht weitergegeben.</string>
+    <string name="ExternalVoiceTranscriptionConsent">Sprachnachrichten, die du transkribieren möchtest, an %1$s weitergeben? Diese App kann die Audiodaten an einen dort konfigurierten Server senden. Geheime Chats bleiben immer auf diesem Gerät.</string>
+    <string name="ExternalVoiceTranscriptionSelectAgain">Überprüfe die Transkriptions-App in den Fork-Einstellungen und wähle sie erneut aus.</string>
 </resources>

@@ -1452,4 +1452,6 @@
     <string name="ImportedVoiceWaveformInfo">Verstuur Ogg Opus-bestanden als spraakberichten met telkens een nieuwe willekeurige golfvorm.</string>
     <string name="BluetoothCallControls">Oproepbediening via Bluetooth</string>
     <string name="BluetoothCallControlsInfo">Experimenteel. Compatibele Bluetooth-apparaten kunnen inkomende spraakoproepen tonen, aannemen en weigeren. Gegevens van de beller worden niet gedeeld.</string>
+    <string name="ExternalVoiceTranscriptionConsent">De spraakberichten die je wilt transcriberen doorgeven aan %1$s? Die app kan de audio verzenden naar een daarin ingestelde server. Geheime chats blijven altijd op dit apparaat.</string>
+    <string name="ExternalVoiceTranscriptionSelectAgain">Controleer de transcriptie-app in de Fork-instellingen en selecteer deze opnieuw.</string>
 </resources>

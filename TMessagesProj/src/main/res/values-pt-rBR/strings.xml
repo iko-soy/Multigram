@@ -1629,4 +1629,6 @@
     <string name="ImportedVoiceWaveformInfo">Envie arquivos Ogg Opus como mensagens de voz com uma nova forma de onda aleatória a cada envio.</string>
     <string name="BluetoothCallControls">Controles de chamadas por Bluetooth</string>
     <string name="BluetoothCallControlsInfo">Experimental. Dispositivos Bluetooth compatíveis podem exibir, atender e recusar chamadas de voz recebidas. Os dados de quem liga não são compartilhados.</string>
+    <string name="ExternalVoiceTranscriptionConsent">Encaminhar as mensagens de voz que você escolher transcrever para %1$s? Esse aplicativo pode enviar o áudio para um servidor configurado nele. As conversas secretas sempre ficam neste dispositivo.</string>
+    <string name="ExternalVoiceTranscriptionSelectAgain">Verifique o aplicativo de transcrição nas configurações do Fork e selecione-o novamente.</string>
 </resources>
