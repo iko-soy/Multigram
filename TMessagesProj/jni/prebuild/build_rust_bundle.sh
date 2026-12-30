@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Every Rust library of libtmessages (tlottie, tinyasr, tinylid, Wallet Engine through gram-wallet, the MTProto
-# engine, the widgets' client share in twidget/client over the twidget and widget-sandbox submodules) as one static
-# archive per ABI, libtgrust.a: one copy of core / alloc / std under all of them, one
+# Every Rust library of libtmessages (tlottie, tinyasr with tinylid in it, Wallet Engine through gram-wallet, the MTProto
+# engine, the widgets' client share in twidget/client over the twidget and widget-sandbox submodules, the libprisma
+# code highlighter) as one static archive per ABI, libtgrust.a: one copy of core / alloc / std under all of them, one
 # toolchain (jni/rust-bundle/rust-toolchain.toml), LTO across the libraries.
 #
 #   ./build_rust_bundle.sh        (ABIS="arm64-v8a" for one ABI)
 #
-# It also copies the C headers CMake reads from prebuild/include (tinyasr, the MTProto engine; tlottie's and
-# tinylid's are read from their checkouts). The Wallet Engine C++ bindings come from build_wallet_engine.sh, needed
-# only when Wallet Engine's API changes. The Android targets of the pinned toolchain must be installed
+# It also copies the C headers CMake reads from prebuild/include (tinyasr's and tinylid's, the MTProto engine; tlottie's
+# and libprisma's are read from their checkouts). The Wallet Engine C++ bindings come from build_wallet_engine.sh,
+# needed only when Wallet Engine's API changes. The Android targets of the pinned toolchain must be installed
 # (rustup target add).
 
 set -Eeuo pipefail
@@ -19,8 +19,8 @@ bundle_dir=$(CDPATH= cd -- "$SCRIPT_DIR/../rust-bundle" && pwd)
 jni_dir=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 profile=release
 
-for source in tlottie tinyasr tinylid wallet-engine gram-wallet mtproto-engine/crates/mtproto-ffi twidget/client \
-    twidget/twidget/rust/crates/filters twidget/widget-sandbox/packages/rust/crates/gesture; do
+for source in tlottie tinyasr wallet-engine gram-wallet mtproto-engine/crates/mtproto-ffi twidget/client \
+    twidget/twidget/rust/crates/filters twidget/widget-sandbox/packages/rust/crates/gesture third_party/libprisma/rust; do
   if [ ! -f "$jni_dir/$source/Cargo.toml" ]; then
     echo "error: $source not found in $jni_dir (git submodule update --init)" >&2
     exit 1
@@ -90,12 +90,29 @@ echo "  profile:    $profile"
 echo "  target dir: $target_dir"
 
 temporary_archive=
+engine_patch="$SCRIPT_DIR/patches/mtproto-engine/0001-prefer-websocket-relay-routes.patch"
+engine_dir="$jni_dir/mtproto-engine"
+engine_patch_applied=0
 cleanup() {
+  if [ "$engine_patch_applied" = 1 ]; then
+    git -C "$engine_dir" apply --reverse "$engine_patch"
+    engine_patch_applied=0
+  fi
   if [ -n "$temporary_archive" ] && [ -f "$temporary_archive" ]; then
     unlink "$temporary_archive"
   fi
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' HUP TERM
+if [ "$(git -C "$engine_dir" rev-parse HEAD)" != "078496fc16bb32c0a3270b6f9832ff7442c8a572" ] ||
+   [ -n "$(git -C "$engine_dir" status --porcelain --untracked-files=no)" ]; then
+  echo "error: expected clean pinned MTProto engine for Forkgram patch" >&2
+  exit 1
+fi
+git -C "$engine_dir" apply --check "$engine_patch"
+git -C "$engine_dir" apply "$engine_patch"
+engine_patch_applied=1
 
 for abi in $ABIS; do
   rust_target=$(rust_target_of "$abi")
@@ -165,6 +182,7 @@ for abi in $ABIS; do
     --keep-global-symbol='tinylid_*' \
     --keep-global-symbol='mt_*' \
     --keep-global-symbol='twc_*' \
+    --keep-global-symbol='prisma_*' \
     --keep-global-symbol='uniffi_*' \
     --keep-global-symbol='UNIFFI_*' \
     --keep-global-symbol='ffi_wallet_*' \
@@ -205,9 +223,12 @@ source_commit() {
   printf '%s' "$commit"
 }
 sources="rustc=$("$RUSTC" --version | cut -d' ' -f2)"
-for source in tlottie tinyasr tinylid wallet-engine mtproto-engine twidget/twidget twidget/widget-sandbox; do
-  sources="$sources ${source#twidget/}=$(source_commit "$source")"
+for source in tlottie tinyasr wallet-engine mtproto-engine twidget/twidget twidget/widget-sandbox \
+    third_party/libprisma; do
+  name=${source#twidget/}
+  sources="$sources ${name#third_party/}=$(source_commit "$source")"
 done
+sources="$sources mtproto-engine-patch=$(git hash-object "$engine_patch")"
 record="$INCLUDE_DIR/RUST_BUNDLE_COMMITS"
 mkdir -p "$INCLUDE_DIR"
 touch "$record"
@@ -219,8 +240,9 @@ echo "Wrote $record"
 
 mkdir -p "$INCLUDE_DIR/tinyasr" "$INCLUDE_DIR/mtproto_engine"
 cp "$jni_dir/tinyasr/include/tinyasr.h" "$INCLUDE_DIR/tinyasr/tinyasr.h"
+cp "$jni_dir/tinyasr/include/tinylid.h" "$INCLUDE_DIR/tinyasr/tinylid.h"
 cp "$jni_dir/mtproto-engine/crates/mtproto-ffi/include/mtproto_engine.h" "$INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
-chmod 0644 "$INCLUDE_DIR/tinyasr/tinyasr.h" "$INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
-echo "Wrote $INCLUDE_DIR/tinyasr/tinyasr.h, $INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
+chmod 0644 "$INCLUDE_DIR/tinyasr/tinyasr.h" "$INCLUDE_DIR/tinyasr/tinylid.h" "$INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
+echo "Wrote $INCLUDE_DIR/tinyasr/tinyasr.h, $INCLUDE_DIR/tinyasr/tinylid.h, $INCLUDE_DIR/mtproto_engine/mtproto_engine.h"
 
 echo "All Rust bundle Android archives are ready."

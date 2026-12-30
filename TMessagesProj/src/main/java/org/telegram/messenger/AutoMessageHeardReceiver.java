@@ -14,8 +14,7 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 
-import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tlgen.*;
 
 public class AutoMessageHeardReceiver extends BroadcastReceiver {
 
@@ -30,10 +29,10 @@ public class AutoMessageHeardReceiver extends BroadcastReceiver {
         }
         AccountInstance accountInstance = AccountInstance.getInstance(currentAccount);
         if (DialogObject.isUserDialog(dialogId)) {
-            TLRPC.User user = accountInstance.getMessagesController().getUser(dialogId);
+            TLGen_User user = accountInstance.getMessagesController().getUser(dialogId);
             if (user == null) {
                 Utilities.globalQueue.postRunnable(() -> {
-                    TLRPC.User user1 = accountInstance.getMessagesStorage().getUserSync(dialogId);
+                    TLGen_User user1 = accountInstance.getMessagesStorage().getUserSync(dialogId);
                     AndroidUtilities.runOnUIThread(() -> {
                         accountInstance.getMessagesController().putUser(user1, true);
                         MessagesController.getInstance(currentAccount).markDialogAsRead(dialogId, maxId, maxId, 0, false, 0, 0, true, 0);
@@ -44,10 +43,10 @@ public class AutoMessageHeardReceiver extends BroadcastReceiver {
                 return;
             }
         } else if (DialogObject.isChatDialog(dialogId)) {
-            TLRPC.Chat chat = accountInstance.getMessagesController().getChat(-dialogId);
+            TLGen_Chat chat = accountInstance.getMessagesController().getChat(-dialogId);
             if (chat == null) {
                 Utilities.globalQueue.postRunnable(() -> {
-                    TLRPC.Chat chat1 = accountInstance.getMessagesStorage().getChatSync(-dialogId);
+                    TLGen_Chat chat1 = accountInstance.getMessagesStorage().getChatSync(-dialogId);
                     AndroidUtilities.runOnUIThread(() -> {
                         accountInstance.getMessagesController().putChat(chat1, true);
                         MessagesController.getInstance(currentAccount).markDialogAsRead(dialogId, maxId, maxId, 0, false, 0, 0, true, 0);
@@ -70,7 +69,7 @@ public class AutoMessageHeardReceiver extends BroadcastReceiver {
             }
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 try {
-                    TL_account.updateStatus req = new TL_account.updateStatus();
+                    TLMethod_account_updateStatus req = new TLMethod_account_updateStatus();
                     req.offline = true;
                     org.telegram.tgnet.ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
                 } catch (Exception e) {

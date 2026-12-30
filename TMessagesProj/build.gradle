@@ -2,6 +2,7 @@ import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
 
 apply plugin: 'com.android.library'
 apply plugin: 'org.telegram.build-plugin'
+apply plugin: 'org.telegram.tl-methods'
 apply plugin: 'idea'
 apply from: '../utils.gradle'
 
@@ -23,7 +24,6 @@ idea {
             file('jni/third_party/sframe'),
             file('jni/third_party/xiph'),
             file('jni/third_party/libprisma'),
-            file('jni/third_party/boost-regex'),
             file('jni/tgcalls'),
             file('jni/tlottie'),
             file('jni/voip/webrtc'),
@@ -47,6 +47,8 @@ configurations.all {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.squareup.okhttp3:mockwebserver3:5.4.0'
+    testImplementation 'com.squareup.okhttp3:okhttp-tls:5.4.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
 
     implementation 'androidx.core:core:1.16.0'
@@ -66,8 +68,9 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.14.0'
 
     implementation "androidx.mediarouter:mediarouter:1.7.0"
-    implementation 'com.google.zxing:core:3.5.4'
+    implementation 'com.google.zxing:core:3.6.0'
     implementation 'com.neovisionaries:nv-websocket-client:2.14'
+    implementation 'com.squareup.okhttp3:okhttp:5.4.0'
 
     implementation 'androidx.car.app:app:1.4.0'
     implementation 'androidx.car.app:app-projected:1.4.0'
@@ -105,6 +108,8 @@ dependencies {
     api "androidx.media3:media3-exoplayer-hls:$media3Version"
     api "androidx.media3:media3-decoder-ffmpeg:$media3Version"
     api "androidx.media3:media3-session:$media3Version"
+    api "androidx.media3:media3-effect:$media3Version"
+    api "androidx.media3:media3-transformer:$media3Version"
     api project(':TMessagesProj_Modules:jlatexmath')
     api project(':TMessagesProj_Modules:webrtc')
 

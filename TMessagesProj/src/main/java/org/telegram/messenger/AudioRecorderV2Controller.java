@@ -49,6 +49,7 @@ final class AudioRecorderV2Controller {
     private final HashSet<Long> deliveredOutputIds = new HashSet<>();
 
     private AudioRecordingSession.State previousState = AudioRecordingSession.State.IDLE;
+    private volatile boolean capturing;
     private boolean finishRequested;
     private boolean released;
 
@@ -63,6 +64,7 @@ final class AudioRecorderV2Controller {
                 .setMinimumDurationMs(700L)
                 .setMaximumDurationMs(0L)
                 .setNoiseSuppression(SharedSettings.audioRecorderNoiseSuppression.get())
+                .setBitrate(MessagesController.getGlobalMainSettings().getInt("voiceQualityBitrate", -1))
                 .setPreviewPlaybackEnabled(false)
                 .setListener(new AudioRecordingSession.Listener() {
                     @Override
@@ -70,6 +72,9 @@ final class AudioRecorderV2Controller {
                         AudioRecordingSession.State state = stateInfo.getState();
                         AudioRecordingSession.State previous = previousState;
                         previousState = state;
+                        capturing = state == AudioRecordingSession.State.STARTING
+                                || state == AudioRecordingSession.State.RECORDING
+                                || state == AudioRecordingSession.State.RESUMING;
                         if (state == AudioRecordingSession.State.RECORDING) {
                             if (!finishRequested
                                     && previous == AudioRecordingSession.State.STARTING) {
@@ -189,6 +194,10 @@ final class AudioRecorderV2Controller {
         return session.start();
     }
 
+    boolean restorePreview(@NonNull File file, long durationMs) {
+        return session.restorePreview(file, durationMs);
+    }
+
     // [PAUSE-WHILE-RESUMING] user 11-25: a pause tap in the first second after a resume (the session still RESUMING /
     // STARTING) was dropped — it is kept and applied as soon as capture is running again
     private boolean pendingPause;
@@ -234,6 +243,11 @@ final class AudioRecorderV2Controller {
         session.release();
         released = true;
         return true;
+    }
+
+    /** Any thread: notification queues ask it, while the session itself is main-thread only. */
+    boolean isCapturing() {
+        return capturing;
     }
 
     boolean isPreviewing() {

@@ -24,7 +24,7 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.Vector;
-import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.LaunchActivity;
@@ -85,14 +85,14 @@ public class BoostRepository {
         });
     }
 
-    public static ArrayList<TLRPC.InputPeer> getMyChannels(long currentChatId) {
-        ArrayList<TLRPC.InputPeer> peers = new ArrayList<>();
+    public static ArrayList<TLGen_InputPeer> getMyChannels(long currentChatId) {
+        ArrayList<TLGen_InputPeer> peers = new ArrayList<>();
         final MessagesController messagesController = MessagesController.getInstance(UserConfig.selectedAccount);
-        final ArrayList<TLRPC.Dialog> dialogs = messagesController.getAllDialogs();
+        final ArrayList<TLGen_Dialog> dialogs = messagesController.getAllDialogs();
         for (int i = 0; i < dialogs.size(); ++i) {
-            TLRPC.Dialog dialog = dialogs.get(i);
+            TLGen_Dialog dialog = dialogs.get(i);
             if (DialogObject.isChatDialog(dialog.id)) {
-                TLRPC.Chat chat = messagesController.getChat(-dialog.id);
+                TLGen_Chat chat = messagesController.getChat(-dialog.id);
                 if (ChatObject.isBoostSupported(chat) && -dialog.id != currentChatId) {
                     peers.add(messagesController.getInputPeer(dialog.id));
                 }
@@ -101,7 +101,7 @@ public class BoostRepository {
         return peers;
     }
 
-    public static void payGiftCode(List<TLObject> users, TLRPC.TL_premiumGiftCodeOption option, TLRPC.Chat chat, TLRPC.TL_textWithEntities message, BaseFragment baseFragment, Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
+    public static void payGiftCode(List<TLObject> users, TLGen_PremiumGiftCodeOption option, TLGen_Chat chat, TLRPC.TL_textWithEntities message, BaseFragment baseFragment, Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
         invalidateGiftOptionsToCache(UserConfig.selectedAccount);
         if (!isGoogleBillingAvailable()) {
             payGiftCodeByInvoice(users, option, chat, message, baseFragment, onSuccess, onError);
@@ -114,18 +114,18 @@ public class BoostRepository {
             return false;
     }
 
-    public static void payGiftCodeByInvoice(List<TLObject> users, TLRPC.TL_premiumGiftCodeOption option, TLRPC.Chat chat, TLRPC.TL_textWithEntities message, BaseFragment baseFragment, Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
+    public static void payGiftCodeByInvoice(List<TLObject> users, TLGen_PremiumGiftCodeOption option, TLGen_Chat chat, TLRPC.TL_textWithEntities message, BaseFragment baseFragment, Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
 
-        TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
-        TLRPC.TL_inputInvoicePremiumGiftCode invoice = new TLRPC.TL_inputInvoicePremiumGiftCode();
-        TLRPC.TL_inputStorePaymentPremiumGiftCode payload = new TLRPC.TL_inputStorePaymentPremiumGiftCode();
+        TLMethod_payments_getPaymentForm req = new TLMethod_payments_getPaymentForm();
+        TLGen_InputInvoice_inputInvoicePremiumGiftCode invoice = new TLGen_InputInvoice_inputInvoicePremiumGiftCode();
+        TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiftCode payload = new TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiftCode();
 
         payload.users = new ArrayList<>();
         for (TLObject user : users) {
-            if (user instanceof TLRPC.User) {
-                payload.users.add(controller.getInputUser((TLRPC.User) user));
+            if (user instanceof TLGen_User) {
+                payload.users.add(controller.getInputUser((TLGen_User) user));
             }
         }
         if (message != null && !TextUtils.isEmpty(message.text)) {
@@ -146,9 +146,8 @@ public class BoostRepository {
 
         final JSONObject themeParams = BotWebViewSheet.makeThemeParams(baseFragment.getResourceProvider());
         if (themeParams != null) {
-            req.theme_params = new TLRPC.TL_dataJSON();
+            req.theme_params = new TLGen_DataJSON();
             req.theme_params.data = themeParams.toString();
-            req.flags |= 1;
         }
         req.invoice = invoice;
 
@@ -158,13 +157,13 @@ public class BoostRepository {
                 return;
             }
             PaymentFormActivity paymentFormActivity = null;
-            if (response instanceof TLRPC.PaymentForm) {
-                TLRPC.PaymentForm form = (TLRPC.PaymentForm) response;
+            if (response instanceof TLGen_payments_PaymentForm) {
+                TLGen_payments_PaymentForm form = (TLGen_payments_PaymentForm) response;
                 form.invoice.recurring = true;
                 controller.putUsers(form.users, false);
                 paymentFormActivity = new PaymentFormActivity(form, invoice, baseFragment);
-            } else if (response instanceof TLRPC.PaymentReceipt) {
-                paymentFormActivity = new PaymentFormActivity((TLRPC.PaymentReceipt) response);
+            } else if (response instanceof TLGen_payments_PaymentReceipt) {
+                paymentFormActivity = new PaymentFormActivity((TLGen_payments_PaymentReceipt) response);
             }
             if (paymentFormActivity != null) {
                 paymentFormActivity.setPaymentFormCallback(status -> {
@@ -181,15 +180,15 @@ public class BoostRepository {
         }));
     }
 
-    /*public static void payGiftCodeByGoogle(List<TLObject> users, TLRPC.TL_premiumGiftCodeOption option, TLRPC.Chat chat, TLRPC.TL_textWithEntities message, BaseFragment baseFragment, Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
+    /*public static void payGiftCodeByGoogle(List<TLObject> users, TLGen_PremiumGiftCodeOption option, TLGen_Chat chat, TLRPC.TL_textWithEntities message, BaseFragment baseFragment, Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
-        TLRPC.TL_inputStorePaymentPremiumGiftCode payload = new TLRPC.TL_inputStorePaymentPremiumGiftCode();
+        TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiftCode payload = new TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiftCode();
 
         payload.users = new ArrayList<>();
         for (TLObject user : users) {
-            if (user instanceof TLRPC.User) {
-                payload.users.add(controller.getInputUser((TLRPC.User) user));
+            if (user instanceof TLGen_User) {
+                payload.users.add(controller.getInputUser((TLGen_User) user));
             }
         }
         if (chat != null) {
@@ -210,7 +209,7 @@ public class BoostRepository {
             payload.currency = offerDetails.getPriceCurrencyCode();
             payload.amount = (long) ((offerDetails.getPriceAmountMicros() / Math.pow(10, 6)) * Math.pow(10, BillingController.getInstance().getCurrencyExp(option.currency)));
 
-            TLRPC.TL_payments_canPurchaseStore req = new TLRPC.TL_payments_canPurchaseStore();
+            TLMethod_payments_canPurchaseStore req = new TLMethod_payments_canPurchaseStore();
             req.purpose = payload;
             connection.sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 if (error != null) {
@@ -237,15 +236,15 @@ public class BoostRepository {
         });
     }*/
 
-    public static void launchPreparedGiveaway(TL_stories.PrepaidGiveaway prepaidGiveaway, List<TLObject> chats, List<TLObject> selectedCountries,
-                                              TLRPC.Chat chat, int date, boolean onlyNewSubscribers, boolean winnersVisible, boolean withAdditionPrize, int users, String prizeDesc,
+    public static void launchPreparedGiveaway(TLGen_PrepaidGiveaway prepaidGiveaway, List<TLObject> chats, List<TLObject> selectedCountries,
+                                              TLGen_Chat chat, int date, boolean onlyNewSubscribers, boolean winnersVisible, boolean withAdditionPrize, int users, String prizeDesc,
                                               Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
 
-        TLRPC.InputStorePaymentPurpose finalPurpose;
-        if (prepaidGiveaway instanceof TL_stories.TL_prepaidGiveaway) {
-            TLRPC.TL_inputStorePaymentPremiumGiveaway purpose = new TLRPC.TL_inputStorePaymentPremiumGiveaway();
+        TLGen_InputStorePaymentPurpose finalPurpose;
+        if (prepaidGiveaway instanceof TLGen_PrepaidGiveaway_prepaidGiveaway) {
+            TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiveaway purpose = new TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiveaway();
             purpose.only_new_subscribers = onlyNewSubscribers;
             purpose.winners_are_visible = winnersVisible;
             purpose.prize_description = prizeDesc;
@@ -261,19 +260,19 @@ public class BoostRepository {
             purpose.currency = "";
 
             for (TLObject object : selectedCountries) {
-                TLRPC.TL_help_country country = (TLRPC.TL_help_country) object;
+                TLGen_help_Country country = (TLGen_help_Country) object;
                 purpose.countries_iso2.add(country.iso2);
             }
 
             for (TLObject o : chats) {
-                if (o instanceof TLRPC.Chat) {
-                    purpose.additional_peers.add(controller.getInputPeer(-((TLRPC.Chat) o).id));
+                if (o instanceof TLGen_Chat) {
+                    purpose.additional_peers.add(controller.getInputPeer(-((TLGen_Chat) o).id));
                 }
             }
 
             finalPurpose = purpose;
-        } else if (prepaidGiveaway instanceof TL_stories.TL_prepaidStarsGiveaway) {
-            TLRPC.TL_inputStorePaymentStarsGiveaway purpose = new TLRPC.TL_inputStorePaymentStarsGiveaway();
+        } else if (prepaidGiveaway instanceof TLGen_PrepaidGiveaway_prepaidStarsGiveaway) {
+            TLGen_InputStorePaymentPurpose_inputStorePaymentStarsGiveaway purpose = new TLGen_InputStorePaymentPurpose_inputStorePaymentStarsGiveaway();
             purpose.only_new_subscribers = onlyNewSubscribers;
             purpose.winners_are_visible = winnersVisible;
             purpose.prize_description = prizeDesc;
@@ -288,17 +287,17 @@ public class BoostRepository {
             purpose.boost_peer = controller.getInputPeer(-chat.id);
             purpose.currency = "";
 
-            purpose.stars = ((TL_stories.TL_prepaidStarsGiveaway) prepaidGiveaway).stars;
+            purpose.stars = ((TLGen_PrepaidGiveaway_prepaidStarsGiveaway) prepaidGiveaway).stars;
             purpose.users = prepaidGiveaway.quantity;
 
             for (TLObject object : selectedCountries) {
-                TLRPC.TL_help_country country = (TLRPC.TL_help_country) object;
+                TLGen_help_Country country = (TLGen_help_Country) object;
                 purpose.countries_iso2.add(country.iso2);
             }
 
             for (TLObject o : chats) {
-                if (o instanceof TLRPC.Chat) {
-                    purpose.additional_peers.add(controller.getInputPeer(-((TLRPC.Chat) o).id));
+                if (o instanceof TLGen_Chat) {
+                    purpose.additional_peers.add(controller.getInputPeer(-((TLGen_Chat) o).id));
                 }
             }
 
@@ -307,7 +306,7 @@ public class BoostRepository {
             return;
         }
 
-        TLRPC.TL_payments_launchPrepaidGiveaway req = new TLRPC.TL_payments_launchPrepaidGiveaway();
+        TLMethod_payments_launchPrepaidGiveaway req = new TLMethod_payments_launchPrepaidGiveaway();
         req.giveaway_id = prepaidGiveaway.id;
         req.peer = controller.getInputPeer(-chat.id);
         req.purpose = finalPurpose;
@@ -317,14 +316,14 @@ public class BoostRepository {
                 return;
             }
             if (response != null) {
-                controller.processUpdates((TLRPC.Updates) response, false);
+                controller.processUpdates((TLGen_Updates) response, false);
                 AndroidUtilities.runOnUIThread(() -> onSuccess.run(null));
             }
         });
     }
 
-    public static void payGiveAway(List<TLObject> chats, List<TLObject> selectedCountries, TLRPC.TL_premiumGiftCodeOption option,
-                                   TLRPC.Chat chat, int date, boolean onlyNewSubscribers, BaseFragment baseFragment,
+    public static void payGiveAway(List<TLObject> chats, List<TLObject> selectedCountries, TLGen_PremiumGiftCodeOption option,
+                                   TLGen_Chat chat, int date, boolean onlyNewSubscribers, BaseFragment baseFragment,
                                    boolean winnersVisible, boolean withAdditionPrize, String prizeDesc,
                                    Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
         if (!isGoogleBillingAvailable()) {
@@ -334,16 +333,16 @@ public class BoostRepository {
         }
     }
 
-    public static void payGiveAwayByInvoice(List<TLObject> chats, List<TLObject> selectedCountries, TLRPC.TL_premiumGiftCodeOption option,
-                                            TLRPC.Chat chat, int date, boolean onlyNewSubscribers, BaseFragment baseFragment,
+    public static void payGiveAwayByInvoice(List<TLObject> chats, List<TLObject> selectedCountries, TLGen_PremiumGiftCodeOption option,
+                                            TLGen_Chat chat, int date, boolean onlyNewSubscribers, BaseFragment baseFragment,
                                             boolean winnersVisible, boolean withAdditionPrize, String prizeDesc,
                                             Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
 
-        TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
-        TLRPC.TL_inputInvoicePremiumGiftCode invoice = new TLRPC.TL_inputInvoicePremiumGiftCode();
-        TLRPC.TL_inputStorePaymentPremiumGiveaway payload = new TLRPC.TL_inputStorePaymentPremiumGiveaway();
+        TLMethod_payments_getPaymentForm req = new TLMethod_payments_getPaymentForm();
+        TLGen_InputInvoice_inputInvoicePremiumGiftCode invoice = new TLGen_InputInvoice_inputInvoicePremiumGiftCode();
+        TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiveaway payload = new TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiveaway();
 
         payload.only_new_subscribers = onlyNewSubscribers;
         payload.winners_are_visible = winnersVisible;
@@ -357,8 +356,8 @@ public class BoostRepository {
         payload.random_id = System.currentTimeMillis();
         payload.additional_peers = new ArrayList<>();
         for (TLObject o : chats) {
-            if (o instanceof TLRPC.Chat) {
-                payload.additional_peers.add(controller.getInputPeer(-((TLRPC.Chat) o).id));
+            if (o instanceof TLGen_Chat) {
+                payload.additional_peers.add(controller.getInputPeer(-((TLGen_Chat) o).id));
             }
         }
         payload.boost_peer = controller.getInputPeer(-chat.id);
@@ -367,7 +366,7 @@ public class BoostRepository {
         payload.amount = option.amount;
 
         for (TLObject object : selectedCountries) {
-            TLRPC.TL_help_country country = (TLRPC.TL_help_country) object;
+            TLGen_help_Country country = (TLGen_help_Country) object;
             payload.countries_iso2.add(country.iso2);
         }
 
@@ -376,9 +375,8 @@ public class BoostRepository {
 
         final JSONObject themeParams = BotWebViewSheet.makeThemeParams(baseFragment.getResourceProvider());
         if (themeParams != null) {
-            req.theme_params = new TLRPC.TL_dataJSON();
+            req.theme_params = new TLGen_DataJSON();
             req.theme_params.data = themeParams.toString();
-            req.flags |= 1;
         }
         req.invoice = invoice;
 
@@ -388,13 +386,13 @@ public class BoostRepository {
                 return;
             }
             PaymentFormActivity paymentFormActivity = null;
-            if (response instanceof TLRPC.PaymentForm) {
-                TLRPC.PaymentForm form = (TLRPC.PaymentForm) response;
+            if (response instanceof TLGen_payments_PaymentForm) {
+                TLGen_payments_PaymentForm form = (TLGen_payments_PaymentForm) response;
                 form.invoice.recurring = true;
                 controller.putUsers(form.users, false);
                 paymentFormActivity = new PaymentFormActivity(form, invoice, baseFragment);
-            } else if (response instanceof TLRPC.PaymentReceipt) {
-                paymentFormActivity = new PaymentFormActivity((TLRPC.PaymentReceipt) response);
+            } else if (response instanceof TLGen_payments_PaymentReceipt) {
+                paymentFormActivity = new PaymentFormActivity((TLGen_payments_PaymentReceipt) response);
             }
             if (paymentFormActivity != null) {
                 paymentFormActivity.setPaymentFormCallback(status -> {
@@ -411,13 +409,13 @@ public class BoostRepository {
         }));
     }
 	/*
-    public static void payGiveAwayByGoogle(List<TLObject> chats, List<TLObject> selectedCountries, TLRPC.TL_premiumGiftCodeOption option,
-                                           TLRPC.Chat chat, int date, boolean onlyNewSubscribers, BaseFragment baseFragment,
+    public static void payGiveAwayByGoogle(List<TLObject> chats, List<TLObject> selectedCountries, TLGen_PremiumGiftCodeOption option,
+                                           TLGen_Chat chat, int date, boolean onlyNewSubscribers, BaseFragment baseFragment,
                                            boolean winnersVisible, boolean withAdditionPrize, String prizeDesc,
                                            Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
-        TLRPC.TL_inputStorePaymentPremiumGiveaway payload = new TLRPC.TL_inputStorePaymentPremiumGiveaway();
+        TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiveaway payload = new TLGen_InputStorePaymentPurpose_inputStorePaymentPremiumGiveaway();
 
         payload.only_new_subscribers = onlyNewSubscribers;
         payload.winners_are_visible = winnersVisible;
@@ -431,13 +429,13 @@ public class BoostRepository {
         payload.random_id = System.currentTimeMillis();
         payload.additional_peers = new ArrayList<>();
         for (TLObject o : chats) {
-            if (o instanceof TLRPC.Chat) {
-                payload.additional_peers.add(controller.getInputPeer(-((TLRPC.Chat) o).id));
+            if (o instanceof TLGen_Chat) {
+                payload.additional_peers.add(controller.getInputPeer(-((TLGen_Chat) o).id));
             }
         }
         payload.boost_peer = controller.getInputPeer(-chat.id);
         for (TLObject object : selectedCountries) {
-            TLRPC.TL_help_country country = (TLRPC.TL_help_country) object;
+            TLGen_help_Country country = (TLGen_help_Country) object;
             payload.countries_iso2.add(country.iso2);
         }
 
@@ -450,7 +448,7 @@ public class BoostRepository {
             payload.currency = offerDetails.getPriceCurrencyCode();
             payload.amount = (long) ((offerDetails.getPriceAmountMicros() / Math.pow(10, 6)) * Math.pow(10, BillingController.getInstance().getCurrencyExp(option.currency)));
 
-            TLRPC.TL_payments_canPurchaseStore req = new TLRPC.TL_payments_canPurchaseStore();
+            TLMethod_payments_canPurchaseStore req = new TLMethod_payments_canPurchaseStore();
             req.purpose = payload;
             connection.sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 if (error != null) {
@@ -477,16 +475,16 @@ public class BoostRepository {
         });
     }
 */
-    public static List<TLRPC.TL_premiumGiftCodeOption> filterGiftOptions(List<TLRPC.TL_premiumGiftCodeOption> list, int selected) {
-        List<TLRPC.TL_premiumGiftCodeOption> result = new ArrayList<>();
-        for (TLRPC.TL_premiumGiftCodeOption item : list) {
+    public static List<TLGen_PremiumGiftCodeOption> filterGiftOptions(List<TLGen_PremiumGiftCodeOption> list, int selected) {
+        List<TLGen_PremiumGiftCodeOption> result = new ArrayList<>();
+        for (TLGen_PremiumGiftCodeOption item : list) {
             boolean isAvailableInGoogleStore = item.store_product != null;
             if (item.users == selected) {
                 result.add(item);
             }
         }
         if (result.isEmpty()) {
-            for (TLRPC.TL_premiumGiftCodeOption item : list) {
+            for (TLGen_PremiumGiftCodeOption item : list) {
                 if (item.users == 1) {
                     result.add(item);
                 }
@@ -495,10 +493,10 @@ public class BoostRepository {
         return result;
     }
 
-    public static List<TLRPC.TL_premiumGiftCodeOption> filterGiftOptionsByBilling(List<TLRPC.TL_premiumGiftCodeOption> list) {
+    public static List<TLGen_PremiumGiftCodeOption> filterGiftOptionsByBilling(List<TLGen_PremiumGiftCodeOption> list) {
         if (BoostRepository.isGoogleBillingAvailable()) {
-            List<TLRPC.TL_premiumGiftCodeOption> result = new ArrayList<>();
-            for (TLRPC.TL_premiumGiftCodeOption item : list) {
+            List<TLGen_PremiumGiftCodeOption> result = new ArrayList<>();
+            for (TLGen_PremiumGiftCodeOption item : list) {
                 boolean isAvailableInGoogleStore = item.store_product != null;
                 if (isAvailableInGoogleStore) {
                     result.add(item);
@@ -510,19 +508,19 @@ public class BoostRepository {
         }
     }
 
-    public static void loadCountriesForPolls(Utilities.Callback<Pair<Map<String, List<TLRPC.TL_help_country>>, List<String>>> onDone) {
+    public static void loadCountriesForPolls(Utilities.Callback<Pair<Map<String, List<TLGen_help_Country>>, List<String>>> onDone) {
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
 
-        TLRPC.TL_help_getCountriesList req = new TLRPC.TL_help_getCountriesList();
+        TLMethod_help_getCountriesList req = new TLMethod_help_getCountriesList();
         req.lang_code = LocaleController.getInstance().getCurrentLocaleInfo() != null ? LocaleController.getInstance().getCurrentLocaleInfo().getLangCode() : Locale.getDefault().getCountry();
         int reqId = connection.sendRequest(req, (response, error) -> {
             if (response != null) {
-                TLRPC.TL_help_countriesList help_countriesList = (TLRPC.TL_help_countriesList) response;
-                Map<String, List<TLRPC.TL_help_country>> countriesMap = new HashMap<>();
+                TLGen_help_CountriesList_countriesList help_countriesList = (TLGen_help_CountriesList_countriesList) response;
+                Map<String, List<TLGen_help_Country>> countriesMap = new HashMap<>();
                 List<String> sortedLetters = new ArrayList<>();
 
                 for (int i = 0; i < help_countriesList.countries.size(); i++) {
-                    TLRPC.TL_help_country country = help_countriesList.countries.get(i);
+                    TLGen_help_Country country = help_countriesList.countries.get(i);
                     final boolean isFragment = country.iso2.equalsIgnoreCase("FT");
                     if (country.name != null) {
                         country.default_name = country.name;
@@ -535,7 +533,7 @@ public class BoostRepository {
                     }
 
                     String letter = country.default_name.substring(0, 1).toUpperCase();
-                    List<TLRPC.TL_help_country> arr = countriesMap.get(letter);
+                    List<TLGen_help_Country> arr = countriesMap.get(letter);
                     if (arr == null) {
                         arr = new ArrayList<>();
                         countriesMap.put(letter, arr);
@@ -552,7 +550,7 @@ public class BoostRepository {
                     comparator = String::compareTo;
                 }
                 Collections.sort(sortedLetters, comparator);
-                for (List<TLRPC.TL_help_country> arr : countriesMap.values()) {
+                for (List<TLGen_help_Country> arr : countriesMap.values()) {
                     Collections.sort(arr, (country, country2) -> comparator.compare(country.default_name, country2.default_name));
                 }
                 AndroidUtilities.runOnUIThread(() -> onDone.run(new Pair<>(countriesMap, sortedLetters)));
@@ -560,19 +558,19 @@ public class BoostRepository {
         });
     }
 
-    public static void loadCountries(Utilities.Callback<Pair<Map<String, List<TLRPC.TL_help_country>>, List<String>>> onDone) {
+    public static void loadCountries(Utilities.Callback<Pair<Map<String, List<TLGen_help_Country>>, List<String>>> onDone) {
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
 
-        TLRPC.TL_help_getCountriesList req = new TLRPC.TL_help_getCountriesList();
+        TLMethod_help_getCountriesList req = new TLMethod_help_getCountriesList();
         req.lang_code = LocaleController.getInstance().getCurrentLocaleInfo() != null ? LocaleController.getInstance().getCurrentLocaleInfo().getLangCode() : Locale.getDefault().getCountry();
         int reqId = connection.sendRequest(req, (response, error) -> {
             if (response != null) {
-                TLRPC.TL_help_countriesList help_countriesList = (TLRPC.TL_help_countriesList) response;
-                Map<String, List<TLRPC.TL_help_country>> countriesMap = new HashMap<>();
+                TLGen_help_CountriesList_countriesList help_countriesList = (TLGen_help_CountriesList_countriesList) response;
+                Map<String, List<TLGen_help_Country>> countriesMap = new HashMap<>();
                 List<String> sortedLetters = new ArrayList<>();
 
                 for (int i = 0; i < help_countriesList.countries.size(); i++) {
-                    TLRPC.TL_help_country country = help_countriesList.countries.get(i);
+                    TLGen_help_Country country = help_countriesList.countries.get(i);
                     if (country.name != null) {
                         country.default_name = country.name;
                     }
@@ -583,7 +581,7 @@ public class BoostRepository {
                         continue;
                     }
                     String letter = country.default_name.substring(0, 1).toUpperCase();
-                    List<TLRPC.TL_help_country> arr = countriesMap.get(letter);
+                    List<TLGen_help_Country> arr = countriesMap.get(letter);
                     if (arr == null) {
                         arr = new ArrayList<>();
                         countriesMap.put(letter, arr);
@@ -600,7 +598,7 @@ public class BoostRepository {
                     comparator = String::compareTo;
                 }
                 Collections.sort(sortedLetters, comparator);
-                for (List<TLRPC.TL_help_country> arr : countriesMap.values()) {
+                for (List<TLGen_help_Country> arr : countriesMap.values()) {
                     Collections.sort(arr, (country, country2) -> comparator.compare(country.default_name, country2.default_name));
                 }
                 AndroidUtilities.runOnUIThread(() -> onDone.run(new Pair<>(countriesMap, sortedLetters)));
@@ -608,17 +606,17 @@ public class BoostRepository {
         });
     }
 
-    private static HashMap<Integer, Pair<Long, List<TLRPC.TL_premiumGiftCodeOption>>> cachedGiftOptions;
-    public static List<TLRPC.TL_premiumGiftCodeOption> getCachedGiftOptions(int currentAccount) {
+    private static HashMap<Integer, Pair<Long, List<TLGen_PremiumGiftCodeOption>>> cachedGiftOptions;
+    public static List<TLGen_PremiumGiftCodeOption> getCachedGiftOptions(int currentAccount) {
         if (cachedGiftOptions == null) return null;
-        Pair<Long, List<TLRPC.TL_premiumGiftCodeOption>> pair = cachedGiftOptions.get(currentAccount);
+        Pair<Long, List<TLGen_PremiumGiftCodeOption>> pair = cachedGiftOptions.get(currentAccount);
         if (pair != null && System.currentTimeMillis() - pair.first < 1000 * 60 * 30) {
             return pair.second;
         }
         return null;
     }
 
-    public static void saveGiftOptionsToCache(int currentAccount, List<TLRPC.TL_premiumGiftCodeOption> options) {
+    public static void saveGiftOptionsToCache(int currentAccount, List<TLGen_PremiumGiftCodeOption> options) {
         if (cachedGiftOptions == null) cachedGiftOptions = new HashMap<>();
         cachedGiftOptions.put(currentAccount, new Pair<>(System.currentTimeMillis(), options));
     }
@@ -629,9 +627,9 @@ public class BoostRepository {
         }
     }
 
-    /*public static int loadGiftOptions(int currentAccount, TLRPC.Chat chat, Utilities.Callback<List<TLRPC.TL_premiumGiftCodeOption>> onDone) {
+    /*public static int loadGiftOptions(int currentAccount, TLGen_Chat chat, Utilities.Callback<List<TLGen_PremiumGiftCodeOption>> onDone) {
         if (chat == null) {
-            List<TLRPC.TL_premiumGiftCodeOption> cached = getCachedGiftOptions(currentAccount);
+            List<TLGen_PremiumGiftCodeOption> cached = getCachedGiftOptions(currentAccount);
             if (cached != null) {
                 onDone.run(cached);
                 return -1;
@@ -640,19 +638,18 @@ public class BoostRepository {
 
         MessagesController controller = MessagesController.getInstance(currentAccount);
         ConnectionsManager connection = ConnectionsManager.getInstance(currentAccount);
-        TLRPC.TL_payments_getPremiumGiftCodeOptions req = new TLRPC.TL_payments_getPremiumGiftCodeOptions();
+        TLMethod_payments_getPremiumGiftCodeOptions req = new TLMethod_payments_getPremiumGiftCodeOptions();
         if (chat != null) {
-            req.flags = 1;
             req.boost_peer = controller.getInputPeer(-chat.id);
         }
 
         return connection.sendRequest(req, (response, error) -> {
             if (response instanceof Vector) {
-                final Vector<TLRPC.TL_premiumGiftCodeOption> vector = (Vector) response;
-                final List<TLRPC.TL_premiumGiftCodeOption> result = new ArrayList<>();
+                final Vector<TLGen_PremiumGiftCodeOption> vector = (Vector) response;
+                final List<TLGen_PremiumGiftCodeOption> result = new ArrayList<>();
                 final List<QueryProductDetailsParams.Product> products = new ArrayList<>();
                 for (int i = 0; i < vector.objects.size(); i++) {
-                    final TLRPC.TL_premiumGiftCodeOption object = vector.objects.get(i);
+                    final TLGen_PremiumGiftCodeOption object = vector.objects.get(i);
                     result.add(object);
                     if (object.store_product != null) {
                         products.add(QueryProductDetailsParams.Product.newBuilder()
@@ -673,7 +670,7 @@ public class BoostRepository {
                 BillingController.getInstance().queryProductDetails(products, (billingResult, list) -> {
                     for (ProductDetails productDetails : list) {
                         ProductDetails.OneTimePurchaseOfferDetails offerDetails = productDetails.getOneTimePurchaseOfferDetails();
-                        for (TLRPC.TL_premiumGiftCodeOption option : result) {
+                        for (TLGen_PremiumGiftCodeOption option : result) {
                             if (option.store_product != null && option.store_product.equals(productDetails.getProductId())) {
                                 option.amount = (long) ((offerDetails.getPriceAmountMicros() / Math.pow(10, 6)) * Math.pow(10, BillingController.getInstance().getCurrencyExp(option.currency)));
                                 option.currency = offerDetails.getPriceCurrencyCode();
@@ -692,23 +689,23 @@ public class BoostRepository {
         });
     }*/
 
-    public static int searchContacts(String query, boolean allowBots, Utilities.Callback<List<TLRPC.User>> onDone) {
+    public static int searchContacts(String query, boolean allowBots, Utilities.Callback<List<TLGen_User>> onDone) {
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
         if (query == null || query.isEmpty()) {
             AndroidUtilities.runOnUIThread(() -> onDone.run(Collections.emptyList()));
             return 0;
         }
-        TLRPC.TL_contacts_search req = new TLRPC.TL_contacts_search();
+        TLMethod_contacts_search req = new TLMethod_contacts_search();
         req.q = query;
         req.limit = 50;
         return connection.sendRequest(req, (response, error) -> {
-            if (response instanceof TLRPC.TL_contacts_found) {
-                TLRPC.TL_contacts_found res = (TLRPC.TL_contacts_found) response;
+            if (response instanceof TLGen_contacts_Found) {
+                TLGen_contacts_Found res = (TLGen_contacts_Found) response;
                 controller.putUsers(res.users, false);
-                List<TLRPC.User> result = new ArrayList<>();
+                List<TLGen_User> result = new ArrayList<>();
                 for (int a = 0; a < res.users.size(); a++) {
-                    TLRPC.User user = res.users.get(a);
+                    TLGen_User user = res.users.get(a);
                     if (!user.self && !UserObject.isDeleted(user) && (allowBots || !user.bot) && !UserObject.isService(user.id)) {
                         result.add(user);
                     }
@@ -718,10 +715,10 @@ public class BoostRepository {
         });
     }
 
-    public static void searchContactsLocally(String query, boolean allowBots, Utilities.Callback<List<TLRPC.User>> onDone) {
+    public static void searchContactsLocally(String query, boolean allowBots, Utilities.Callback<List<TLGen_User>> onDone) {
         final int currentAccount = UserConfig.selectedAccount;
-        final ArrayList<TLRPC.User> users = new ArrayList<>();
-        final ArrayList<TLRPC.TL_contact> contacts = ContactsController.getInstance(currentAccount).contacts;
+        final ArrayList<TLGen_User> users = new ArrayList<>();
+        final ArrayList<TLGen_Contact> contacts = ContactsController.getInstance(currentAccount).contacts;
         if (contacts == null || contacts.isEmpty()) {
             ContactsController.getInstance(currentAccount).loadContacts(false, 0);
         }
@@ -730,9 +727,9 @@ public class BoostRepository {
         final String qt = AndroidUtilities.translitSafe(q);
         if (contacts != null) {
             for (int i = 0; i < contacts.size(); ++i) {
-                final TLRPC.TL_contact contact = contacts.get(i);
+                final TLGen_Contact contact = contacts.get(i);
                 if (contact != null) {
-                    final TLRPC.User user = messagesController.getUser(contact.user_id);
+                    final TLGen_User user = messagesController.getUser(contact.user_id);
                     if (user == null || !allowBots && user.bot || UserObject.isService(user.id) || UserObject.isUserSelf(user)) continue;
                     final String u = UserObject.getUserName(user).toLowerCase();
                     final String ut = AndroidUtilities.translitSafe(u);
@@ -740,7 +737,7 @@ public class BoostRepository {
                         users.add(user);
                     } else if (user.usernames != null) {
                         for (int j = 0; j < user.usernames.size(); ++j) {
-                            TLRPC.TL_username username = user.usernames.get(j);
+                            TLGen_Username username = user.usernames.get(j);
                             if (username == null || !username.active) continue;
                             final String us = username.username.toLowerCase();
                             if (us.startsWith(q) || us.contains("_" + q) || us.startsWith(qt) || us.contains(" " + qt)) {
@@ -760,22 +757,22 @@ public class BoostRepository {
         onDone.run(users);
     }
 
-    public static void searchChats(long currentChatId, int guid, String query, int count, Utilities.Callback<List<TLRPC.InputPeer>> onDone) {
+    public static void searchChats(long currentChatId, int guid, String query, int count, Utilities.Callback<List<TLGen_InputPeer>> onDone) {
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
 
-        TLRPC.TL_contacts_search req = new TLRPC.TL_contacts_search();
+        TLMethod_contacts_search req = new TLMethod_contacts_search();
         req.q = query;
         req.limit = 50;
 
         int reqId = connection.sendRequest(req, (response, error) -> {
-            if (response instanceof TLRPC.TL_contacts_found) {
-                TLRPC.TL_contacts_found res = (TLRPC.TL_contacts_found) response;
+            if (response instanceof TLGen_contacts_Found) {
+                TLGen_contacts_Found res = (TLGen_contacts_Found) response;
                 controller.putChats(res.chats, false);
-                List<TLRPC.InputPeer> result = new ArrayList<>();
+                List<TLGen_InputPeer> result = new ArrayList<>();
                 for (int a = 0; a < res.chats.size(); a++) {
-                    TLRPC.Chat chat = res.chats.get(a);
-                    TLRPC.InputPeer inputPeer = MessagesController.getInputPeer(chat);
+                    TLGen_Chat chat = res.chats.get(a);
+                    TLGen_InputPeer inputPeer = MessagesController.getInputPeer(chat);
                     if (chat.id != currentChatId && ChatObject.isBoostSupported(chat)) {
                         result.add(inputPeer);
                     }
@@ -785,28 +782,28 @@ public class BoostRepository {
         });
     }
 
-    public static void loadChatParticipants(long chatId, int guid, String query, int offset, int count, Utilities.Callback<List<TLRPC.InputPeer>> onDone) {
+    public static void loadChatParticipants(long chatId, int guid, String query, int offset, int count, Utilities.Callback<List<TLGen_InputPeer>> onDone) {
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
 
-        TLRPC.TL_channels_getParticipants req = new TLRPC.TL_channels_getParticipants();
+        TLMethod_channels_getParticipants req = new TLMethod_channels_getParticipants();
         req.channel = controller.getInputChannel(chatId);
-        req.filter = query == null ? new TLRPC.TL_channelParticipantsRecent() : new TLRPC.TL_channelParticipantsSearch();
+        req.filter = query == null ? new TLGen_ChannelParticipantsFilter_channelParticipantsRecent() : new TLGen_ChannelParticipantsFilter_channelParticipantsSearch();
         req.filter.q = query == null ? "" : query;
         req.offset = offset;
         req.limit = count;
 
         int reqId = connection.sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (response instanceof TLRPC.TL_channels_channelParticipants) {
-                TLRPC.TL_channels_channelParticipants res = ((TLRPC.TL_channels_channelParticipants) response);
+            if (response instanceof TLGen_channels_ChannelParticipants_channelParticipants) {
+                TLGen_channels_ChannelParticipants_channelParticipants res = ((TLGen_channels_ChannelParticipants_channelParticipants) response);
                 controller.putUsers(res.users, false);
                 controller.putChats(res.chats, false);
                 long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
-                List<TLRPC.InputPeer> result = new ArrayList<>();
+                List<TLGen_InputPeer> result = new ArrayList<>();
                 for (int a = 0; a < res.participants.size(); a++) {
-                    TLRPC.Peer peer = res.participants.get(a).peer;
+                    TLGen_Peer peer = res.participants.get(a).peer;
                     if (peer != null && MessageObject.getPeerId(peer) != selfId) {
-                        TLRPC.User user = controller.getUser(peer.user_id);
+                        TLGen_User user = controller.getUser(peer.user_id);
                         if (user != null && !UserObject.isDeleted(user) && !user.bot) {
                             result.add(controller.getInputPeer(peer));
                         }
@@ -820,7 +817,7 @@ public class BoostRepository {
     public static void checkGiftCode(String slug, Utilities.Callback<TLRPC.TL_payments_checkedGiftCode> onDone, Utilities.Callback<TLRPC.TL_error> onError) {
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
-        TLRPC.TL_payments_checkGiftCode req = new TLRPC.TL_payments_checkGiftCode();
+        TLMethod_payments_checkGiftCode req = new TLMethod_payments_checkGiftCode();
         req.slug = slug;
         int reqId = connection.sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (response instanceof TLRPC.TL_payments_checkedGiftCode) {
@@ -835,7 +832,7 @@ public class BoostRepository {
 
     public static void applyGiftCode(String slug, Utilities.Callback<Void> onDone, Utilities.Callback<TLRPC.TL_error> onError) {
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
-        TLRPC.TL_payments_applyGiftCode req = new TLRPC.TL_payments_applyGiftCode();
+        TLMethod_payments_applyGiftCode req = new TLMethod_payments_applyGiftCode();
         req.slug = slug;
         int reqId = connection.sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (error != null) {
@@ -846,10 +843,10 @@ public class BoostRepository {
         }), ConnectionsManager.RequestFlagFailOnServerErrors);
     }
 
-    public static void getGiveawayInfo(MessageObject messageObject, Utilities.Callback<TLRPC.payments_GiveawayInfo> onDone, Utilities.Callback<TLRPC.TL_error> onError) {
+    public static void getGiveawayInfo(MessageObject messageObject, Utilities.Callback<TLGen_payments_GiveawayInfo> onDone, Utilities.Callback<TLRPC.TL_error> onError) {
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
-        TLRPC.TL_payments_getGiveawayInfo req = new TLRPC.TL_payments_getGiveawayInfo();
+        TLMethod_payments_getGiveawayInfo req = new TLMethod_payments_getGiveawayInfo();
         req.msg_id = messageObject.getId();
         req.peer = controller.getInputPeer(MessageObject.getPeerId(messageObject.messageOwner.peer_id));
         int reqId = connection.sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -857,23 +854,23 @@ public class BoostRepository {
                 onError.run(error);
                 return;
             }
-            if (response instanceof TLRPC.payments_GiveawayInfo) {
-                onDone.run((TLRPC.payments_GiveawayInfo) response);
+            if (response instanceof TLGen_payments_GiveawayInfo) {
+                onDone.run((TLGen_payments_GiveawayInfo) response);
             }
         }));
     }
 
-    public static void getMyBoosts(Utilities.Callback<TL_stories.TL_premium_myBoosts> onDone, Utilities.Callback<TLRPC.TL_error> onError) {
+    public static void getMyBoosts(Utilities.Callback<TLGen_premium_MyBoosts> onDone, Utilities.Callback<TLRPC.TL_error> onError) {
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
-        TL_stories.TL_premium_getMyBoosts req = new TL_stories.TL_premium_getMyBoosts();
+        TLMethod_premium_getMyBoosts req = new TLMethod_premium_getMyBoosts();
         int reqId = connection.sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (error != null) {
                 onError.run(error);
                 return;
             }
-            if (response instanceof TL_stories.TL_premium_myBoosts) {
-                TL_stories.TL_premium_myBoosts myBoosts = (TL_stories.TL_premium_myBoosts) response;
+            if (response instanceof TLGen_premium_MyBoosts) {
+                TLGen_premium_MyBoosts myBoosts = (TLGen_premium_MyBoosts) response;
                 controller.putUsers(myBoosts.users, false);
                 controller.putChats(myBoosts.chats, false);
                 onDone.run(myBoosts);
@@ -881,10 +878,10 @@ public class BoostRepository {
         }));
     }
 
-    public static void applyBoost(long dialogId, List<Integer> slots, Utilities.Callback<TL_stories.TL_premium_myBoosts> onDone, Utilities.Callback<TLRPC.TL_error> onError) {
+    public static void applyBoost(long dialogId, List<Integer> slots, Utilities.Callback<TLGen_premium_MyBoosts> onDone, Utilities.Callback<TLRPC.TL_error> onError) {
         ConnectionsManager connection = ConnectionsManager.getInstance(UserConfig.selectedAccount);
         MessagesController controller = MessagesController.getInstance(UserConfig.selectedAccount);
-        TL_stories.TL_premium_applyBoost req = new TL_stories.TL_premium_applyBoost();
+        TLMethod_premium_applyBoost req = new TLMethod_premium_applyBoost();
         req.peer = controller.getInputPeer(-dialogId);
         req.flags |= 1;
         req.slots.addAll(slots);
@@ -893,8 +890,8 @@ public class BoostRepository {
                 onError.run(error);
                 return;
             }
-            if (response instanceof TL_stories.TL_premium_myBoosts) {
-                TL_stories.TL_premium_myBoosts myBoosts = (TL_stories.TL_premium_myBoosts) response;
+            if (response instanceof TLGen_premium_MyBoosts) {
+                TLGen_premium_MyBoosts myBoosts = (TLGen_premium_MyBoosts) response;
                 controller.putUsers(myBoosts.users, false);
                 controller.putChats(myBoosts.chats, false);
                 onDone.run(myBoosts);

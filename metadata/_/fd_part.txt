@@ -14,7 +14,7 @@
       - TMessagesProj_AppHuawei
       - TMessagesProj_Modules/media/gradle/wrapper/gradle-wrapper.jar
     prebuild:
-      - rustup default 1.98.0
+      - rustup default 1.99.1
       - rustup toolchain install 1.96.1
       - rustup target add --toolchain 1.96.1 aarch64-linux-android
       - rustup target add --toolchain 1.96.1 armv7-linux-androideabi

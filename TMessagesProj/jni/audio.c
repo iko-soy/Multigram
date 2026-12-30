@@ -222,7 +222,6 @@ static int writeOggPage(ogg_page *page, FILE *os) {
     return written;
 }
 
-opus_int32 bitrate = 30 * 1024;
 static const int opus_application = OPUS_APPLICATION_AUDIO;
 const opus_int32 frame_size = 960;
 const int with_cvbr = 1;
@@ -304,7 +303,6 @@ int initRecorder(const char *path, opus_int32 sampleRate, opus_int32 bitratePara
 
     coding_rate = sampleRate;
     rate = sampleRate;
-    bitrate = bitrateParam;
 
     if (!path) {
         LOGE("path is null");
@@ -354,7 +352,7 @@ int initRecorder(const char *path, opus_int32 sampleRate, opus_int32 bitratePara
     min_bytes = max_frame_bytes = (1275 * 3 + 7) * header.nb_streams;
     _packet = malloc(max_frame_bytes);
     
-    result = opus_encoder_ctl(_encoder, OPUS_SET_BITRATE(bitrate));
+    result = opus_encoder_ctl(_encoder, OPUS_SET_BITRATE(bitrateParam));
     //result = opus_encoder_ctl(_encoder, OPUS_SET_COMPLEXITY(10));
     if (result != OPUS_OK) {
         LOGE("Error OPUS_SET_BITRATE returned: %s", opus_strerror(result));
@@ -516,27 +514,6 @@ int writeFrame(uint8_t *framePcmBytes, uint32_t frameByteCount, int end) {
     return 1;
 }
 
-JNIEXPORT jint Java_org_telegram_messenger_MediaController_startRecord(JNIEnv *env, jclass class, jstring path, jint sampleRate, jint bitrate) {
-    const char *pathStr = (*env)->GetStringUTFChars(env, path, 0);
-
-    int32_t result = initRecorder(pathStr, sampleRate, bitrate);
-
-    if (pathStr != 0) {
-        (*env)->ReleaseStringUTFChars(env, path, pathStr);
-    }
-
-    return result;
-}
-
-JNIEXPORT jint Java_org_telegram_messenger_MediaController_writeFrame(JNIEnv *env, jclass class, jobject frame, jint len) {
-    jbyte *frameBytes = (*env)->GetDirectBufferAddress(env, frame);
-    return writeFrame((uint8_t *) frameBytes, (uint32_t) len, len / 2 < frame_size);
-}
-
-JNIEXPORT void Java_org_telegram_messenger_MediaController_stopRecord(JNIEnv *env, jclass class) {
-    cleanupRecorder();
-}
-
 JNIEXPORT jint Java_org_telegram_messenger_MediaController_isOpusFile(JNIEnv *env, jclass class, jstring path) {
     const char *pathStr = (*env)->GetStringUTFChars(env, path, 0);
     
@@ -564,75 +541,6 @@ static inline void set_bits(uint8_t *bytes, int32_t bitOffset, int32_t value) {
     uint16_t bits = (uint16_t) (value << bitOffset);
     bytes[0] |= (uint8_t) bits;
     bytes[1] |= (uint8_t) (bits >> 8);
-}
-
-JNIEXPORT jbyteArray Java_org_telegram_messenger_MediaController_getWaveform2(JNIEnv *env, jclass class, jshortArray array, jint length) {
-
-    jshort *sampleBuffer = (*env)->GetShortArrayElements(env, array, 0);
-    if (sampleBuffer == NULL) {
-        return NULL;
-    }
-
-    const int32_t resultSamples = 100;
-    uint16_t *samples = calloc(resultSamples, sizeof(uint16_t));
-    if (samples == NULL) {
-        (*env)->ReleaseShortArrayElements(env, array, sampleBuffer, JNI_ABORT);
-        return NULL;
-    }
-    uint64_t sampleIndex = 0;
-    uint16_t peakSample = 0;
-    int32_t sampleRate = (int32_t) MAX(1, length / resultSamples);
-    int32_t index = 0;
-
-    for (int32_t i = 0; i < length; i++) {
-        uint16_t sample = (uint16_t) abs(sampleBuffer[i]);
-        if (sample > peakSample) {
-            peakSample = sample;
-        }
-        if (sampleIndex++ % sampleRate == 0) {
-            if (index < resultSamples) {
-                samples[index++] = peakSample;
-            }
-            peakSample = 0;
-        }
-    }
-
-    int64_t sumSamples = 0;
-    for (int32_t i = 0; i < resultSamples; i++) {
-        sumSamples += samples[i];
-    }
-    uint16_t peak = (uint16_t) (sumSamples * 1.8f / resultSamples);
-    if (peak < 2500) {
-        peak = 2500;
-    }
-
-    for (int32_t i = 0; i < resultSamples; i++) {
-        uint16_t sample = (uint16_t) ((int64_t) samples[i]);
-        if (sample > peak) {
-            samples[i] = peak;
-        }
-    }
-
-    (*env)->ReleaseShortArrayElements(env, array, sampleBuffer, JNI_ABORT);
-
-    uint32_t bitstreamLength = resultSamples * 5 / 8 + 1;
-    jbyteArray result = (*env)->NewByteArray(env, bitstreamLength);
-    if (result) {
-        uint8_t *bytes = calloc(bitstreamLength + 4, 1);
-        if (bytes != NULL) {
-            for (int32_t i = 0; i < resultSamples; i++) {
-                int32_t value = MIN(31, abs((int32_t) samples[i]) * 31 / peak);
-                set_bits(bytes, i * 5, value & 31);
-            }
-            (*env)->SetByteArrayRegion(env, result, 0, bitstreamLength, (jbyte *) bytes);
-            free(bytes);
-        } else {
-            result = NULL;
-        }
-    }
-    free(samples);
-    
-    return result;
 }
 
 int16_t *sampleBuffer = NULL;
@@ -1019,113 +927,12 @@ int cropOpusAudio(const char *inputPath, const char *outputPath, float startTime
     return success;
 }
 
-int append_stream(OggOpusFile *of, int16_t* buffer, int channels, int is_last) {
-    opus_int64 total_source_samples = op_pcm_total(of, -1);
-    if (total_source_samples < 0) {
-        LOGE("Failed to get source sample count: %lld",(long long) total_source_samples);
-        return 0;
-    }
-
-    while (total_source_samples > 0) {
-        int samples_read = op_read(of, buffer, frame_size, NULL);
-        if (samples_read < 0) {
-            LOGE("Decoding error from op_read(): %d", samples_read);
-            return 0;
-        }
-        if (samples_read == 0) {
-            break;
-        }
-        total_source_samples -= samples_read;
-        size_t byte_count = (size_t) samples_read * channels * sizeof(int16_t);
-        if (!writeFrame((uint8_t*) buffer, byte_count, is_last && total_source_samples <= 0)) {
-            LOGE("Failed to write encoded frame");
-            return 0;
-        }
-    }
-    return 1;
-}
-
-int joinOpusAudios(const char* file1, const char* file2, const char* dest) {
-    int error;
-    OggOpusFile *opusFile1 = op_open_file(file1, &error);
-    if (!opusFile1 || error != OPUS_OK) {
-        LOGE("Failed to open input opus file1: %s", opus_strerror(error));
-        return 0;
-    }
-    OggOpusFile *opusFile2 = op_open_file(file2, &error);
-    if (!opusFile2 || error != OPUS_OK) {
-        LOGE("Failed to open input opus file2: %s", opus_strerror(error));
-        if (opusFile2 != NULL) {
-            op_free(opusFile2);
-        }
-        op_free(opusFile1);
-        return 0;
-    }
-
-    const OpusHead *head1 = op_head(opusFile1, -1);
-    if (!head1) {
-        LOGE("Failed to read Opus header");
-        op_free(opusFile1);
-        op_free(opusFile2);
-        return 0;
-    }
-    const OpusHead *head2 = op_head(opusFile2, -1);
-    if (!head2) {
-        LOGE("Failed to read Opus header");
-        op_free(opusFile1);
-        op_free(opusFile2);
-        return 0;
-    }
-
-    int channels = MIN(head1->channel_count, head2->channel_count);
-    opus_int32 rate = 48000;
-
-    if (!initRecorder(dest, rate, OPUS_BITRATE_MAX)) {
-        LOGE("Failed to init recorder");
-        op_free(opusFile1);
-        op_free(opusFile2);
-        return 0;
-    }
-
-    int16_t *buffer = malloc(sizeof(int16_t) * frame_size * channels);
-    if (!buffer) {
-        LOGE("Out of memory");
-        cleanupRecorder();
-        op_free(opusFile1);
-        op_free(opusFile2);
-        return 0;
-    }
-
-    int success = append_stream(opusFile1, buffer, channels, 0);
-    if (success) {
-        success = append_stream(opusFile2, buffer, channels, 1);
-    }
-
-    free(buffer);
-    cleanupRecorder();
-    op_free(opusFile1);
-    op_free(opusFile2);
-
-    return success;
-}
-
 JNIEXPORT jboolean Java_org_telegram_messenger_MediaController_cropOpusFile(JNIEnv *env, jclass class, jstring src, jstring dst, jlong startMs, jlong endMs) {
     const char* srcStr = (*env)->GetStringUTFChars(env, src, 0);
     const char* dstStr = (*env)->GetStringUTFChars(env, dst, 0);
     int result = cropOpusAudio(srcStr, dstStr, startMs, endMs);
     (*env)->ReleaseStringUTFChars(env, src, srcStr);
     (*env)->ReleaseStringUTFChars(env, dst, dstStr);
-    return result == 1;
-}
-
-JNIEXPORT jboolean Java_org_telegram_messenger_MediaController_joinOpusFiles(JNIEnv* env, jclass class, jstring file1, jstring file2, jstring dest) {
-    const char* file1Str = (*env)->GetStringUTFChars(env, file1, 0);
-    const char* file2Str = (*env)->GetStringUTFChars(env, file2, 0);
-    const char* destStr = (*env)->GetStringUTFChars(env, dest, 0);
-    int result = joinOpusAudios(file1Str, file2Str, destStr);
-    (*env)->ReleaseStringUTFChars(env, file1, file1Str);
-    (*env)->ReleaseStringUTFChars(env, file2, file2Str);
-    (*env)->ReleaseStringUTFChars(env, dest, destStr);
     return result == 1;
 }
 
@@ -1257,7 +1064,7 @@ static void destroyAudioRecorderContext(AudioRecorderContext *recorder) {
     free(recorder);
 }
 
-static AudioRecorderContext *createAudioRecorderContext(const char *path, opus_int32 sampleRate) {
+static AudioRecorderContext *createAudioRecorderContext(const char *path, opus_int32 sampleRate, opus_int32 bitrateParam) {
     if (!path) {
         LOGE("path is null");
         return NULL;
@@ -1335,7 +1142,7 @@ static AudioRecorderContext *createAudioRecorderContext(const char *path, opus_i
         return NULL;
     }
 
-    result = opus_encoder_ctl(recorder->encoder, OPUS_SET_BITRATE(bitrate));
+    result = opus_encoder_ctl(recorder->encoder, OPUS_SET_BITRATE(bitrateParam));
     //result = opus_encoder_ctl(_encoder, OPUS_SET_COMPLEXITY(10));
     if (result != OPUS_OK) {
         LOGE("Error OPUS_SET_BITRATE returned: %s", opus_strerror(result));
@@ -1660,7 +1467,7 @@ static int cropAudioRecorderOpusAudio(const char *inputPath, const char *outputP
         return 0;
     }
 
-    AudioRecorderContext *recorder = createAudioRecorderContext(outputPath, rate);
+    AudioRecorderContext *recorder = createAudioRecorderContext(outputPath, rate, OPUS_BITRATE_MAX);
     if (!recorder) {
         LOGE("Failed to init recorder");
         op_free(opusFile);
@@ -1874,6 +1681,7 @@ JNIEXPORT jlong Java_org_telegram_utils_recorder_audio_AudioRecorderNative_nCrea
         jclass clazz,
         jstring path,
         jint sampleRate,
+        jint bitrate,
         jstring prefixPath,
         jlong prefixStartMs,
         jlong prefixEndMs
@@ -1883,7 +1691,7 @@ JNIEXPORT jlong Java_org_telegram_utils_recorder_audio_AudioRecorderNative_nCrea
         return 0;
     }
 
-    AudioRecorderContext *recorder = createAudioRecorderContext(pathString, sampleRate);
+    AudioRecorderContext *recorder = createAudioRecorderContext(pathString, sampleRate, bitrate);
     (*env)->ReleaseStringUTFChars(env, path, pathString);
     if (!recorder) {
         return 0;
