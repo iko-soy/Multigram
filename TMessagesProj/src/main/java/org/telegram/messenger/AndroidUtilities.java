@@ -3100,7 +3100,7 @@ public class AndroidUtilities {
 
     public static void resetTabletFlag() {
         if (wasTablet == null) {
-            wasTablet = isTabletInternal();
+            wasTablet = isTablet();
         }
         isTablet = null;
         SharedConfig.updateTabletConfig();
